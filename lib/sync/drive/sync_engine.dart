@@ -16,7 +16,17 @@ enum SyncOverallStatus {
   offline,
   pending,
   conflict,
+  vaultMismatch,
   failed,
+}
+
+class VaultMismatchException implements Exception {
+  const VaultMismatchException(this.remoteEnvelope);
+  final KeyEnvelope remoteEnvelope;
+
+  @override
+  String toString() =>
+      'Google Drive already holds an encrypted vault with a different vault ID.';
 }
 
 class SyncRunReport {
@@ -52,6 +62,20 @@ class SyncEngine {
 
   static const String envelopeFileName = 'memoir_vault_envelope_v1.json';
 
+  /// Fetches the encrypted [KeyEnvelope] from Google Drive App Data Folder if present.
+  static Future<KeyEnvelope?> fetchRemoteEnvelope(
+    DriveCloudClient driveClient,
+  ) async {
+    final files = await driveClient.listAppDataFiles();
+    for (final f in files) {
+      if (f.name == envelopeFileName) {
+        final raw = await driveClient.downloadTextFile(f.fileId);
+        return KeyEnvelope.fromJsonString(raw);
+      }
+    }
+    return null;
+  }
+
   /// Executes a full bidirectional encrypted sync cycle against [driveClient].
   Future<SyncRunReport> synchronize({
     required DriveCloudClient driveClient,
@@ -67,19 +91,25 @@ class SyncEngine {
       for (final f in cloudFiles) f.name: f,
     };
 
-    // 1. Ensure encrypted KeyEnvelope metadata exists in Drive (contains NO plaintext keys).
+    // 1. Ensure encrypted KeyEnvelope metadata exists and matches this vault's vaultId.
+    //    Never overwrite a remote vault from a different vaultId or overwrite cloud
+    //    password metadata with a device-local password wrapper.
     final remoteEnvFile = byName[envelopeFileName];
     if (remoteEnvFile == null) {
       await driveClient.upsertTextFile(
         opaqueFileName: envelopeFileName,
-        content: localEnvelope.toJsonString(),
+        content: localEnvelope.copyWith(isLocalPasswordOnly: false).toJsonString(),
         appProperties: {'memoirType': 'envelope'},
       );
     } else {
       final remoteEnv = KeyEnvelope.fromJsonString(
         await driveClient.downloadTextFile(remoteEnvFile.fileId),
       );
-      if (localEnvelope.updatedAtUtc.isAfter(remoteEnv.updatedAtUtc)) {
+      if (remoteEnv.vaultId != localEnvelope.vaultId) {
+        throw VaultMismatchException(remoteEnv);
+      }
+      if (!localEnvelope.isLocalPasswordOnly &&
+          localEnvelope.updatedAtUtc.isAfter(remoteEnv.updatedAtUtc)) {
         await driveClient.upsertTextFile(
           existingFileId: remoteEnvFile.fileId,
           opaqueFileName: envelopeFileName,

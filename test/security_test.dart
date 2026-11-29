@@ -200,5 +200,47 @@ void main() {
         throwsA(isA<VaultCryptoException>()),
       );
     });
+
+    test('linkRemoteEnvelope unwraps shared MEK and supports different local device password', () async {
+      final winCreated = await engine.createVault(password: 'windows-pw-123');
+      final winMek = winCreated.session.exportMasterKeyCopy();
+      winCreated.session.dispose();
+
+      // Link on Android using Recovery Key + different local device password
+      final androidLinked = await engine.linkRemoteEnvelope(
+        remoteEnvelope: winCreated.envelope,
+        secret: winCreated.recoveryKey,
+        isRecoveryKey: true,
+        localDevicePassword: 'android-local-pw-456',
+      );
+
+      expect(androidLinked.localEnvelope.vaultId, winCreated.envelope.vaultId);
+      expect(androidLinked.localEnvelope.isLocalPasswordOnly, isTrue);
+      expect(androidLinked.session.exportMasterKeyCopy(), equals(winMek));
+      androidLinked.session.dispose();
+
+      // Android unlocks with its own local password (and rejects Windows password)
+      await expectLater(
+        engine.unlockWithPassword(
+          envelope: androidLinked.localEnvelope,
+          password: 'windows-pw-123',
+        ),
+        throwsA(isA<VaultCryptoException>()),
+      );
+      final androidUnlocked = await engine.unlockWithPassword(
+        envelope: androidLinked.localEnvelope,
+        password: 'android-local-pw-456',
+      );
+      expect(androidUnlocked.exportMasterKeyCopy(), equals(winMek));
+      androidUnlocked.dispose();
+
+      // Windows still unlocks with its original password
+      final winUnlocked = await engine.unlockWithPassword(
+        envelope: winCreated.envelope,
+        password: 'windows-pw-123',
+      );
+      expect(winUnlocked.exportMasterKeyCopy(), equals(winMek));
+      winUnlocked.dispose();
+    });
   });
 }

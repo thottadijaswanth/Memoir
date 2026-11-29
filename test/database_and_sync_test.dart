@@ -397,4 +397,144 @@ void main() {
       await dir.delete(recursive: true);
     }
   });
+
+  test('SyncEngine rejects mismatched vaultId without overwriting Drive and syncs across devices with different local passwords', () async {
+    final dirWin = await Directory.systemTemp.createTemp('memoir_win_');
+    final dirAnd = await Directory.systemTemp.createTemp('memoir_and_');
+    try {
+      final cloud = _InMemoryDriveCloudClient();
+
+      // 1. Windows creates primary vault and syncs an entry
+      final winCreated = await crypto.createVault(password: 'win-only-pass');
+      final dbWin = MemoirDatabase.forTesting(NativeDatabase.memory());
+      final repoWin = JournalRepository(dbWin);
+      final attWin = AttachmentRepository(
+        dbWin,
+        crypto,
+        repoWin,
+        baseDirProvider: () async => dirWin,
+      );
+      final syncWin = SyncEngine(
+        journalRepo: repoWin,
+        attachmentRepo: attWin,
+        crypto: crypto,
+      );
+
+      await repoWin.saveLocalEntry(
+        JournalEntry(
+          id: 'win-entry-1',
+          entryDate: '2026-11-29',
+          createdAtUtc: DateTime.utc(2026, 11, 29, 9, 0),
+          updatedAtUtc: DateTime.utc(2026, 11, 29, 9, 0),
+          title: 'Written on Windows',
+          bodyDeltaJson: '[{"insert":"Encrypted on Windows.\\n"}]',
+          plainText: 'Encrypted on Windows.',
+        ),
+      );
+      await syncWin.synchronize(
+        driveClient: cloud,
+        session: winCreated.session,
+        localEnvelope: winCreated.envelope,
+      );
+
+      // 2. An unrelated stray vault on Android MUST throw VaultMismatchException and NEVER overwrite Drive
+      final strayAnd = await crypto.createVault(password: 'stray-pass');
+      final dbStray = MemoirDatabase.forTesting(NativeDatabase.memory());
+      final repoStray = JournalRepository(dbStray);
+      final syncStray = SyncEngine(
+        journalRepo: repoStray,
+        attachmentRepo: AttachmentRepository(
+          dbStray,
+          crypto,
+          repoStray,
+          baseDirProvider: () async => dirAnd,
+        ),
+        crypto: crypto,
+      );
+
+      await expectLater(
+        syncStray.synchronize(
+          driveClient: cloud,
+          session: strayAnd.session,
+          localEnvelope: strayAnd.envelope,
+        ),
+        throwsA(isA<VaultMismatchException>()),
+      );
+      await dbStray.close();
+      strayAnd.session.dispose();
+
+      // 3. Android properly links Drive vault using Windows password + sets different local Android password
+      final remoteEnv = await SyncEngine.fetchRemoteEnvelope(cloud);
+      expect(remoteEnv, isNotNull);
+      final linkedAnd = await crypto.linkRemoteEnvelope(
+        remoteEnvelope: remoteEnv!,
+        secret: 'win-only-pass',
+        isRecoveryKey: false,
+        localDevicePassword: 'android-different-pass',
+      );
+      final dbAnd = MemoirDatabase.forTesting(NativeDatabase.memory());
+      final repoAnd = JournalRepository(dbAnd);
+      final syncAnd = SyncEngine(
+        journalRepo: repoAnd,
+        attachmentRepo: AttachmentRepository(
+          dbAnd,
+          crypto,
+          repoAnd,
+          baseDirProvider: () async => dirAnd,
+        ),
+        crypto: crypto,
+      );
+
+      // Android syncs -> downloads & decrypts Windows entry, and writes an Android entry back
+      final r1 = await syncAnd.synchronize(
+        driveClient: cloud,
+        session: linkedAnd.session,
+        localEnvelope: linkedAnd.localEnvelope,
+      );
+      expect(r1.downloadedCount, 1);
+      expect((await repoAnd.getEntryById('win-entry-1'))?.title, 'Written on Windows');
+
+      await repoAnd.saveLocalEntry(
+        JournalEntry(
+          id: 'and-entry-1',
+          entryDate: '2026-11-29',
+          createdAtUtc: DateTime.utc(2026, 11, 29, 10, 0),
+          updatedAtUtc: DateTime.utc(2026, 11, 29, 10, 0),
+          title: 'Written on Android',
+          bodyDeltaJson: '[{"insert":"Encrypted on Android.\\n"}]',
+          plainText: 'Encrypted on Android.',
+        ),
+      );
+      await syncAnd.synchronize(
+        driveClient: cloud,
+        session: linkedAnd.session,
+        localEnvelope: linkedAnd.localEnvelope,
+      );
+
+      // Drive envelope must still belong to Windows password (not overwritten by Android local password!)
+      final driveEnvAfter = await SyncEngine.fetchRemoteEnvelope(cloud);
+      final checkWin = await crypto.unlockWithPassword(
+        envelope: driveEnvAfter!,
+        password: 'win-only-pass',
+      );
+      checkWin.dispose();
+
+      // Windows pulls & decrypts Android entry
+      final r2 = await syncWin.synchronize(
+        driveClient: cloud,
+        session: winCreated.session,
+        localEnvelope: winCreated.envelope,
+      );
+      expect(r2.downloadedCount, 1);
+      expect((await repoWin.getEntryById('and-entry-1'))?.title, 'Written on Android');
+
+      await dbWin.close();
+      await dbAnd.close();
+      winCreated.session.dispose();
+      linkedAnd.session.dispose();
+    } finally {
+      await dirWin.delete(recursive: true);
+      await dirAnd.delete(recursive: true);
+    }
+  });
 }

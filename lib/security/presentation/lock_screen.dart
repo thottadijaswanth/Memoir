@@ -18,7 +18,8 @@ class LockScreen extends ConsumerStatefulWidget {
   ConsumerState<LockScreen> createState() => _LockScreenState();
 }
 
-class _LockScreenState extends ConsumerState<LockScreen> {
+class _LockScreenState extends ConsumerState<LockScreen>
+    with WidgetsBindingObserver {
   final _passwordController = TextEditingController();
   bool _obscure = true;
   bool _attemptedAutoBio = false;
@@ -26,17 +27,44 @@ class _LockScreenState extends ConsumerState<LockScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() async {
-      final state = ref.read(vaultProvider);
-      if (state.biometricEnabled && !_attemptedAutoBio && mounted) {
-        _attemptedAutoBio = true;
-        await ref.read(vaultProvider.notifier).unlockWithBiometric();
+    WidgetsBinding.instance.addObserver(this);
+    ref.listenManual<VaultState>(vaultProvider, (prev, next) {
+      if ((prev?.biometricEnabled != true && next.biometricEnabled) &&
+          next.status == VaultStatus.locked) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _maybeTriggerAutoBio(),
+        );
       }
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeTriggerAutoBio());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _attemptedAutoBio = false;
+    } else if (state == AppLifecycleState.resumed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeTriggerAutoBio());
+    }
+  }
+
+  Future<void> _maybeTriggerAutoBio() async {
+    if (!mounted || _attemptedAutoBio) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
+      return;
+    }
+    final state = ref.read(vaultProvider);
+    if (state.biometricEnabled && !state.busy) {
+      _attemptedAutoBio = true;
+      await ref.read(vaultProvider.notifier).unlockWithBiometric();
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _passwordController.dispose();
     super.dispose();
   }

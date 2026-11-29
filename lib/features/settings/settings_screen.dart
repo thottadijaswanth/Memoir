@@ -13,6 +13,7 @@ import 'package:memoir/core/utils/date_formats.dart';
 import 'package:memoir/core/widgets/memoir_divider.dart';
 import 'package:memoir/features/journal/conflict_dialog.dart';
 import 'package:memoir/features/settings/change_password_dialog.dart';
+import 'package:memoir/security/crypto/key_envelope.dart';
 import 'package:memoir/security/lock/vault_controller.dart';
 import 'package:memoir/security/storage/biometric_service.dart';
 import 'package:memoir/sync/backup/backup_service.dart';
@@ -439,6 +440,37 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                     ),
                   ),
+                if (syncState.status == SyncOverallStatus.vaultMismatch &&
+                    syncState.mismatchRemoteEnvelope != null) ...[
+                  const MemoirDivider(opacity: 0.45),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      LucideIcons300.keyRound,
+                      size: 19,
+                      color: colors.warning,
+                    ),
+                    title: const Text('Existing Drive vault detected'),
+                    subtitle: Text(
+                      'Unlock your Google Drive vault to migrate local entries and sync across devices',
+                      style: MemoirTypography.sans(
+                        color: colors.mutedText,
+                        size: 12.5,
+                      ),
+                    ),
+                    trailing: ElevatedButton(
+                      onPressed: () {
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => _LinkDriveVaultDialog(
+                            remoteEnvelope: syncState.mismatchRemoteEnvelope!,
+                          ),
+                        );
+                      },
+                      child: const Text('Link vault'),
+                    ),
+                  ),
+                ],
               ],
               if (conflicts.isNotEmpty) ...[
                 const MemoirDivider(opacity: 0.45),
@@ -573,9 +605,206 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       SyncOverallStatus.offline => 'Offline (${s.pendingCount} pending)',
       SyncOverallStatus.pending => '${s.pendingCount} pending',
       SyncOverallStatus.conflict => 'Conflict detected',
+      SyncOverallStatus.vaultMismatch => 'Vault link required',
       SyncOverallStatus.failed => 'Paused',
       SyncOverallStatus.disconnected => 'Disconnected',
     };
+  }
+}
+
+class _LinkDriveVaultDialog extends ConsumerStatefulWidget {
+  const _LinkDriveVaultDialog({required this.remoteEnvelope});
+
+  final KeyEnvelope remoteEnvelope;
+
+  @override
+  ConsumerState<_LinkDriveVaultDialog> createState() =>
+      _LinkDriveVaultDialogState();
+}
+
+class _LinkDriveVaultDialogState extends ConsumerState<_LinkDriveVaultDialog> {
+  final _secretCtrl = TextEditingController();
+  final _localPwCtrl = TextEditingController();
+  final _localPwConfirmCtrl = TextEditingController();
+  bool _useRecovery = false;
+  bool _useCustomLocalPw = false;
+  bool _obscure = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _secretCtrl.dispose();
+    _localPwCtrl.dispose();
+    _localPwConfirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final secret = _secretCtrl.text;
+    if (secret.trim().isEmpty) {
+      setState(() {
+        _error = _useRecovery
+            ? 'Enter your recovery key.'
+            : 'Enter your Google Drive vault password.';
+      });
+      return;
+    }
+
+    String? localPw;
+    if (_useCustomLocalPw) {
+      if (_localPwCtrl.text.length < 8) {
+        setState(() => _error = 'Device password must be at least 8 characters.');
+        return;
+      }
+      if (_localPwCtrl.text != _localPwConfirmCtrl.text) {
+        setState(() => _error = 'Device passwords do not match.');
+        return;
+      }
+      localPw = _localPwCtrl.text;
+    }
+
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+
+    final err = await ref
+        .read(syncControllerProvider.notifier)
+        .linkMismatchWithRemoteVault(
+          remoteEnvelope: widget.remoteEnvelope,
+          secret: _useRecovery ? secret.trim() : secret,
+          isRecoveryKey: _useRecovery,
+          localDevicePassword: localPw,
+        );
+
+    if (!mounted) return;
+    if (err != null) {
+      setState(() {
+        _busy = false;
+        _error = err;
+      });
+      return;
+    }
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Vault linked and synchronized safely.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.memoirColors;
+    return AlertDialog(
+      title: const Text('Unlock & link Drive vault'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Enter the password or recovery key for the vault stored on Google Drive. Any entries created on this device will be safely migrated and preserved.',
+                style: MemoirTypography.sans(
+                  color: colors.secondaryText,
+                  size: 13,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 14),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Password')),
+                  ButtonSegment(value: true, label: Text('Recovery key')),
+                ],
+                selected: {_useRecovery},
+                onSelectionChanged: (s) => setState(() {
+                  _useRecovery = s.first;
+                  _secretCtrl.clear();
+                  _error = null;
+                }),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _secretCtrl,
+                obscureText: !_useRecovery && _obscure,
+                maxLines: _useRecovery ? 2 : 1,
+                decoration: InputDecoration(
+                  labelText:
+                      _useRecovery ? 'Recovery key' : 'Drive vault password',
+                  suffixIcon: _useRecovery
+                      ? null
+                      : IconButton(
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                          icon: Icon(
+                            _obscure ? LucideIcons300.eye : LucideIcons300.eyeOff,
+                            size: 17,
+                            color: colors.mutedText,
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _useCustomLocalPw,
+                activeColor: colors.accent,
+                onChanged: (v) =>
+                    setState(() => _useCustomLocalPw = v ?? false),
+                title: Text(
+                  'Keep a separate local password on this device',
+                  style: MemoirTypography.sans(
+                    color: colors.secondaryText,
+                    size: 13,
+                  ),
+                ),
+              ),
+              if (_useCustomLocalPw) ...[
+                TextField(
+                  controller: _localPwCtrl,
+                  obscureText: _obscure,
+                  decoration: const InputDecoration(
+                    labelText: 'Local password (8+ characters)',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _localPwConfirmCtrl,
+                  obscureText: _obscure,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm local password',
+                  ),
+                ),
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  style: MemoirTypography.sans(color: colors.error, size: 13),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _busy ? null : _submit,
+          child: _busy
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Link & sync'),
+        ),
+      ],
+    );
   }
 }
 

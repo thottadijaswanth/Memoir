@@ -201,6 +201,74 @@ class CryptoEngine {
     }
   }
 
+  /// Unlocks a [remoteEnvelope] downloaded from Google Drive using either the vault's
+  /// password or recovery key, optionally wrapping the shared MEK under a device-local password.
+  Future<({KeyEnvelope localEnvelope, VaultSession session})> linkRemoteEnvelope({
+    required KeyEnvelope remoteEnvelope,
+    required String secret,
+    required bool isRecoveryKey,
+    String? localDevicePassword,
+  }) async {
+    late final Uint8List mek;
+    if (isRecoveryKey) {
+      if (!RecoveryKeyCodec.isValidFormat(secret)) {
+        throw const VaultCryptoException('Invalid recovery key format.');
+      }
+      final normalizedRec = RecoveryKeyCodec.normalize(secret);
+      final recKek = await _deriveArgon2Key(
+        secretUtf8: utf8.encode(normalizedRec),
+        salt: remoteEnvelope.recoverySalt,
+        params: remoteEnvelope.kdfParams,
+      );
+      try {
+        mek = await decryptBytes(
+          payload: remoteEnvelope.recoveryWrappedMek,
+          key: SecretKey(recKek),
+          aad: utf8.encode(_recMekAad),
+        );
+      } on SecretBoxAuthenticationError {
+        throw const VaultCryptoException('Recovery key does not match this vault.');
+      } finally {
+        recKek.fillRange(0, recKek.length, 0);
+      }
+    } else {
+      final pwKek = await _deriveArgon2Key(
+        secretUtf8: utf8.encode(secret),
+        salt: remoteEnvelope.passwordSalt,
+        params: remoteEnvelope.kdfParams,
+      );
+      try {
+        mek = await decryptBytes(
+          payload: remoteEnvelope.passwordWrappedMek,
+          key: SecretKey(pwKek),
+          aad: utf8.encode(_pwMekAad),
+        );
+      } on SecretBoxAuthenticationError {
+        throw const VaultCryptoException('Incorrect vault password.');
+      } finally {
+        pwKek.fillRange(0, pwKek.length, 0);
+      }
+    }
+
+    try {
+      final KeyEnvelope localEnv;
+      if (localDevicePassword != null && localDevicePassword.isNotEmpty) {
+        final rewrapped = await _rewrapPassword(
+          envelope: remoteEnvelope.copyWith(isLocalPasswordOnly: false),
+          mek: mek,
+          newPassword: localDevicePassword,
+        );
+        localEnv = rewrapped.copyWith(isLocalPasswordOnly: true);
+      } else {
+        localEnv = remoteEnvelope.copyWith(isLocalPasswordOnly: false);
+      }
+      final session = await createSessionFromMek(mek);
+      return (localEnvelope: localEnv, session: session);
+    } finally {
+      mek.fillRange(0, mek.length, 0);
+    }
+  }
+
   /// Verifies [currentPassword] and re-wraps MEK under [newPassword] without re-encrypting entries.
   Future<KeyEnvelope> changePassword({
     required KeyEnvelope envelope,

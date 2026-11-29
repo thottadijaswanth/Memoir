@@ -4,14 +4,20 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:memoir/app/di.dart';
 import 'package:memoir/core/theme/memoir_colors.dart';
 import 'package:memoir/core/theme/memoir_spacing.dart';
 import 'package:memoir/core/theme/memoir_typography.dart';
 import 'package:memoir/core/widgets/memoir_divider.dart';
 import 'package:memoir/core/widgets/memoir_logo.dart';
+import 'package:memoir/security/crypto/key_envelope.dart';
 import 'package:memoir/security/lock/vault_controller.dart';
 import 'package:memoir/security/storage/biometric_service.dart';
+import 'package:memoir/sync/drive/drive_client.dart';
+import 'package:memoir/sync/drive/sync_engine.dart';
+import 'package:memoir/sync/oauth/google_auth_service.dart';
 
 /// Multi-step calm onboarding: privacy model -> password -> recovery key -> biometrics.
 class OnboardingScreen extends ConsumerStatefulWidget {
@@ -24,9 +30,12 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  int _step = 0; // 0: Welcome, 1: Password, 2: Recovery Key, 3: Biometrics
+  int _step = 0; // 0: Welcome, 1: Password, 2: Recovery Key, 3: Biometrics, 4: Link Drive Vault
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  final _driveSecretController = TextEditingController();
+  final _devicePwController = TextEditingController();
+  final _devicePwConfirmController = TextEditingController();
   bool _obscurePw = true;
   bool _obscureConfirm = true;
   String? _localError;
@@ -35,11 +44,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   bool _copied = false;
   bool _savedToFile = false;
   String? _bioMessage;
+  bool _connectingDrive = false;
+  KeyEnvelope? _remoteDriveEnvelope;
+  String? _connectedDriveEmail;
+  bool _linkWithRecoveryKey = false;
+  bool _useCustomDevicePassword = false;
 
   @override
   void dispose() {
     _passwordController.dispose();
     _confirmController.dispose();
+    _driveSecretController.dispose();
+    _devicePwController.dispose();
+    _devicePwConfirmController.dispose();
     super.dispose();
   }
 
@@ -108,12 +125,133 @@ IMPORTANT:
 
   void _proceedAfterRecovery() {
     if (!_confirmedSaved) return;
+    _advanceToBiometricsOrFinish();
+  }
+
+  void _advanceToBiometricsOrFinish() {
     final bioSupport = ref.read(vaultProvider).biometricSupport;
     if (bioSupport == BiometricSupportStatus.available) {
       setState(() => _step = 3);
     } else {
       ref.read(vaultProvider.notifier).completeOnboardingUnlock();
     }
+  }
+
+  Future<void> _connectDriveVault() async {
+    setState(() {
+      _connectingDrive = true;
+      _localError = null;
+    });
+    final auth = ref.read(googleAuthServiceProvider);
+    try {
+      final identity = await auth.signIn();
+      final httpClient =
+          await auth.createAuthenticatedHttpClient(interactive: true);
+      if (httpClient == null) {
+        if (mounted) {
+          setState(() {
+            _connectingDrive = false;
+            _localError = 'Could not authorize Google Drive App Data access.';
+          });
+        }
+        return;
+      }
+      KeyEnvelope? remoteEnv;
+      try {
+        remoteEnv = await SyncEngine.fetchRemoteEnvelope(
+          GoogleDriveAppDataClient(httpClient),
+        );
+      } finally {
+        httpClient.close();
+      }
+
+      if (!mounted) return;
+      if (remoteEnv == null) {
+        setState(() {
+          _connectingDrive = false;
+          _localError =
+              'No existing MEMOIR vault was found on ${identity.email}. Create a new vault below to begin syncing.';
+        });
+        return;
+      }
+      setState(() {
+        _connectingDrive = false;
+        _remoteDriveEnvelope = remoteEnv;
+        _connectedDriveEmail = identity.email;
+        _step = 4;
+      });
+    } on OAuthConfigurationException catch (e) {
+      if (mounted) {
+        setState(() {
+          _connectingDrive = false;
+          _localError = e.message;
+        });
+      }
+    } on GoogleSignInException catch (e) {
+      if (mounted) {
+        setState(() {
+          _connectingDrive = false;
+          _localError = e.code == GoogleSignInExceptionCode.canceled
+              ? 'Google sign-in was cancelled.'
+              : 'Google sign-in failed (${e.description ?? e.code.name}).';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _connectingDrive = false;
+          _localError =
+              'Could not reach Google Drive. Check your connection and try again.';
+        });
+      }
+    }
+  }
+
+  Future<void> _submitDriveVaultUnlock() async {
+    final remoteEnv = _remoteDriveEnvelope;
+    if (remoteEnv == null) return;
+    final secret = _driveSecretController.text.trim();
+    if (secret.isEmpty) {
+      setState(() {
+        _localError = _linkWithRecoveryKey
+            ? 'Enter your 32-character recovery key.'
+            : 'Enter your existing vault password.';
+      });
+      return;
+    }
+    String? devicePw;
+    if (_useCustomDevicePassword) {
+      final pw = _devicePwController.text;
+      final conf = _devicePwConfirmController.text;
+      if (pw.length < 8) {
+        setState(() => _localError = 'Device password must be at least 8 characters.');
+        return;
+      }
+      if (pw != conf) {
+        setState(() => _localError = 'Device passwords do not match.');
+        return;
+      }
+      devicePw = pw;
+    }
+
+    setState(() => _localError = null);
+    final ok = await ref.read(vaultProvider.notifier).prepareLinkedVault(
+          remoteEnvelope: remoteEnv,
+          secret: _linkWithRecoveryKey ? secret : _driveSecretController.text,
+          isRecoveryKey: _linkWithRecoveryKey,
+          localDevicePassword: devicePw,
+        );
+    if (!ok || !mounted) return;
+
+    if (_connectedDriveEmail != null) {
+      await ref.read(appSettingsProvider.notifier).update(
+            (s) => s.copyWith(
+              connectedGoogleEmail: _connectedDriveEmail,
+              clearLastSyncError: true,
+            ),
+          );
+    }
+    _advanceToBiometricsOrFinish();
   }
 
   Future<void> _activateBiometrics() async {
@@ -147,6 +285,7 @@ IMPORTANT:
                   0 => _buildWelcomeStep(colors),
                   1 => _buildPasswordStep(colors, vault),
                   2 => _buildRecoveryKeyStep(colors),
+                  4 => _buildDriveLinkStep(colors, vault),
                   _ => _buildBiometricStep(colors),
                 },
               ),
@@ -204,15 +343,41 @@ IMPORTANT:
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(
-            onPressed: () => setState(() => _step = 1),
+            onPressed: _connectingDrive ? null : () => setState(() => _step = 1),
             child: const Text('Create your private vault'),
           ),
         ),
-        if (widget.onRestoreFromBackup != null) ...[
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _connectingDrive ? null : _connectDriveVault,
+            icon: _connectingDrive
+                ? const SizedBox(
+                    width: 15,
+                    height: 15,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(LucideIcons300.cloud, size: 16),
+            label: Text(
+              _connectingDrive
+                  ? 'Checking Google Drive…'
+                  : 'Sync existing vault from Google Drive',
+            ),
+          ),
+        ),
+        if (_localError != null) ...[
           const SizedBox(height: 12),
+          Text(
+            _localError!,
+            style: MemoirTypography.sans(color: colors.error, size: 13),
+          ),
+        ],
+        if (widget.onRestoreFromBackup != null) ...[
+          const SizedBox(height: 8),
           Center(
             child: TextButton(
-              onPressed: widget.onRestoreFromBackup,
+              onPressed: _connectingDrive ? null : widget.onRestoreFromBackup,
               child: const Text('Restore from an encrypted backup'),
             ),
           ),
@@ -494,6 +659,136 @@ IMPORTANT:
                 ref.read(vaultProvider.notifier).completeOnboardingUnlock(),
             child: const Text('Skip for now'),
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDriveLinkStep(MemoirColors colors, VaultState vault) {
+    final error = _localError ?? vault.errorMessage;
+    return Column(
+      key: const ValueKey('onboarding_drive_link'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Unlock your Drive vault',
+          style: MemoirTypography.serif(
+            color: colors.primaryText,
+            size: 24,
+            weight: 500,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Connected to ${_connectedDriveEmail ?? 'Google Drive'}. Enter your vault password or recovery key to unwrap your shared encryption key locally.',
+          style: MemoirTypography.sans(
+            color: colors.secondaryText,
+            size: 14,
+            height: 1.6,
+          ),
+        ),
+        const SizedBox(height: 18),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Vault password')),
+            ButtonSegment(value: true, label: Text('Recovery key')),
+          ],
+          selected: {_linkWithRecoveryKey},
+          onSelectionChanged: (sel) => setState(() {
+            _linkWithRecoveryKey = sel.first;
+            _driveSecretController.clear();
+            _localError = null;
+          }),
+        ),
+        const SizedBox(height: 18),
+        TextField(
+          controller: _driveSecretController,
+          obscureText: !_linkWithRecoveryKey && _obscurePw,
+          maxLines: _linkWithRecoveryKey ? 2 : 1,
+          textCapitalization: _linkWithRecoveryKey
+              ? TextCapitalization.characters
+              : TextCapitalization.none,
+          decoration: InputDecoration(
+            labelText: _linkWithRecoveryKey ? 'Recovery key' : 'Vault password',
+            hintText: _linkWithRecoveryKey
+                ? 'XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX'
+                : null,
+            suffixIcon: _linkWithRecoveryKey
+                ? null
+                : IconButton(
+                    onPressed: () => setState(() => _obscurePw = !_obscurePw),
+                    icon: Icon(
+                      _obscurePw ? LucideIcons300.eye : LucideIcons300.eyeOff,
+                      size: 18,
+                      color: colors.mutedText,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          value: _useCustomDevicePassword,
+          activeColor: colors.accent,
+          onChanged: (v) =>
+              setState(() => _useCustomDevicePassword = v ?? false),
+          title: Text(
+            'Use a different unlock password on this device',
+            style: MemoirTypography.sans(
+              color: colors.secondaryText,
+              size: 13.5,
+            ),
+          ),
+        ),
+        if (_useCustomDevicePassword) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: _devicePwController,
+            obscureText: _obscureConfirm,
+            decoration: const InputDecoration(
+              labelText: 'This device\'s password (8+ characters)',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _devicePwConfirmController,
+            obscureText: _obscureConfirm,
+            decoration: const InputDecoration(
+              labelText: 'Confirm device password',
+            ),
+          ),
+        ],
+        if (error != null) ...[
+          const SizedBox(height: 14),
+          Text(
+            error,
+            style: MemoirTypography.sans(color: colors.error, size: 13),
+          ),
+        ],
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            TextButton(
+              onPressed: vault.busy ? null : () => setState(() => _step = 0),
+              child: const Text('Back'),
+            ),
+            const Spacer(),
+            ElevatedButton(
+              onPressed: vault.busy ? null : _submitDriveVaultUnlock,
+              child: vault.busy
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.isDark
+                            ? const Color(0xFF171918)
+                            : Colors.white,
+                      ),
+                    )
+                  : const Text('Unlock & sync'),
+            ),
+          ],
         ),
       ],
     );

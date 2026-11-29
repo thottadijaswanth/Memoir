@@ -13,7 +13,7 @@ class SecureKeyStore {
   SecureKeyStore({FlutterSecureStorage? storage})
     : _storage = storage ??
           const FlutterSecureStorage(
-            aOptions: AndroidOptions(),
+            aOptions: AndroidOptions(resetOnError: false),
             wOptions: WindowsOptions(),
           );
 

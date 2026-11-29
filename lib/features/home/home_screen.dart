@@ -261,6 +261,12 @@ class _SyncIndicator extends StatelessWidget {
           tone: MemoirStatusTone.warning,
           onTap: onTap,
         ),
+      SyncOverallStatus.vaultMismatch => MemoirStatusPill(
+          label: 'Link vault',
+          icon: LucideIcons300.keyRound,
+          tone: MemoirStatusTone.warning,
+          onTap: onTap,
+        ),
       SyncOverallStatus.failed => MemoirStatusPill(
           label: 'Sync paused',
           icon: LucideIcons300.cloudOff,

@@ -59,7 +59,7 @@ class BiometricService {
   }) : _localAuth = localAuth ?? LocalAuthentication(),
        _secureStorage = secureStorage ??
            const FlutterSecureStorage(
-             aOptions: AndroidOptions(),
+             aOptions: AndroidOptions(resetOnError: false),
              wOptions: WindowsOptions(),
            );
 
@@ -96,7 +96,21 @@ class BiometricService {
     }
   }
 
-  Future<bool> isEnabled() => _keyStore.isBiometricEnabled();
+  Future<bool> isEnabled() async {
+    final enabled = await _keyStore.isBiometricEnabled();
+    if (!enabled) return false;
+    if (Platform.isAndroid) {
+      try {
+        final hasKey =
+            await _channel.invokeMethod<bool>('hasBiometricKey') ?? false;
+        if (!hasKey) {
+          await _keyStore.clearBiometric();
+          return false;
+        }
+      } catch (_) {}
+    }
+    return true;
+  }
 
   /// Enables biometric unlock by wrapping the active session's MEK under a biometric-gated key.
   Future<BiometricOutcome> enable(VaultSession session) async {

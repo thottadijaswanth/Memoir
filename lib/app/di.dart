@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:memoir/data/database/memoir_database.dart' hide SyncConflict;
 import 'package:memoir/data/repositories/attachment_repository.dart';
 import 'package:memoir/data/repositories/journal_repository.dart';
@@ -9,11 +13,15 @@ import 'package:memoir/data/repositories/settings_repository.dart';
 import 'package:memoir/domain/models/app_settings.dart';
 import 'package:memoir/domain/models/journal_entry.dart';
 import 'package:memoir/domain/models/sync_conflict.dart';
+import 'package:memoir/security/crypto/crypto_engine.dart';
+import 'package:memoir/security/crypto/key_envelope.dart';
 import 'package:memoir/security/lock/vault_controller.dart';
 import 'package:memoir/sync/backup/backup_service.dart';
 import 'package:memoir/sync/drive/drive_client.dart';
 import 'package:memoir/sync/drive/sync_engine.dart';
 import 'package:memoir/sync/oauth/google_auth_service.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 /// Opens the SQLite3MultipleCiphers database using the unlocked session's HKDF database key.
 /// Automatically closes the database handle whenever the vault locks or disposes.
@@ -129,6 +137,7 @@ class SyncStatusState {
     this.pendingCount = 0,
     this.conflictCount = 0,
     this.errorMessage,
+    this.mismatchRemoteEnvelope,
     this.isOnline = true,
   });
 
@@ -138,6 +147,7 @@ class SyncStatusState {
   final int pendingCount;
   final int conflictCount;
   final String? errorMessage;
+  final KeyEnvelope? mismatchRemoteEnvelope;
   final bool isOnline;
 
   SyncStatusState copyWith({
@@ -149,6 +159,8 @@ class SyncStatusState {
     int? conflictCount,
     String? errorMessage,
     bool clearError = false,
+    KeyEnvelope? mismatchRemoteEnvelope,
+    bool clearMismatchEnvelope = false,
     bool? isOnline,
   }) {
     return SyncStatusState(
@@ -160,6 +172,9 @@ class SyncStatusState {
       pendingCount: pendingCount ?? this.pendingCount,
       conflictCount: conflictCount ?? this.conflictCount,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      mismatchRemoteEnvelope: clearMismatchEnvelope
+          ? null
+          : (mismatchRemoteEnvelope ?? this.mismatchRemoteEnvelope),
       isOnline: isOnline ?? this.isOnline,
     );
   }
@@ -296,9 +311,26 @@ class SyncController extends Notifier<SyncStatusState> {
       return null;
     } on OAuthConfigurationException catch (e) {
       return e.message;
-    } catch (e) {
-      return 'Could not connect Google account. Please try again.';
+    } on GoogleSignInException catch (e) {
+      return _formatGoogleSignInError(e);
+    } catch (_) {
+      return 'Could not connect Google account. Verify network connectivity and Google Play Services.';
     }
+  }
+
+  String _formatGoogleSignInError(GoogleSignInException e) {
+    return switch (e.code) {
+      GoogleSignInExceptionCode.canceled => 'Google sign-in was cancelled.',
+      GoogleSignInExceptionCode.interrupted =>
+        'Google sign-in was interrupted. Please try again.',
+      GoogleSignInExceptionCode.clientConfigurationError ||
+      GoogleSignInExceptionCode.providerConfigurationError =>
+        'Google OAuth configuration error (${e.description ?? e.code.name}). Verify package app.memoir.journal, signing SHA-1, and OAuth consent test users in Google Cloud.',
+      GoogleSignInExceptionCode.uiUnavailable =>
+        'Unable to display Google sign-in prompt right now.',
+      _ =>
+        'Google sign-in failed: ${e.description ?? e.code.name}.',
+    };
   }
 
   Future<void> disconnectGoogleAccount() async {
@@ -313,9 +345,142 @@ class SyncController extends Notifier<SyncStatusState> {
         );
     state = state.copyWith(
       clearConnectedEmail: true,
+      clearMismatchEnvelope: true,
       status: SyncOverallStatus.disconnected,
       clearError: true,
     );
+  }
+
+  /// Links a device with a mismatched local vault to the existing Google Drive vault
+  /// without destroying locally created entries or attachments.
+  Future<String?> linkMismatchWithRemoteVault({
+    required KeyEnvelope remoteEnvelope,
+    required String secret,
+    required bool isRecoveryKey,
+    String? localDevicePassword,
+  }) async {
+    final vault = ref.read(vaultProvider);
+    final oldSession = vault.session;
+    final oldDb = ref.read(databaseProvider);
+    final oldJournalRepo = ref.read(journalRepositoryProvider);
+    final oldAttRepo = ref.read(attachmentRepositoryProvider);
+    final crypto = ref.read(cryptoEngineProvider);
+    if (oldSession == null ||
+        oldDb == null ||
+        oldJournalRepo == null ||
+        oldAttRepo == null) {
+      return 'Unlock your vault before linking.';
+    }
+
+    late final ({KeyEnvelope localEnvelope, VaultSession session}) linked;
+    try {
+      linked = await crypto.linkRemoteEnvelope(
+        remoteEnvelope: remoteEnvelope,
+        secret: secret,
+        isRecoveryKey: isRecoveryKey,
+        localDevicePassword: localDevicePassword,
+      );
+    } on VaultCryptoException catch (e) {
+      return e.message;
+    } catch (_) {
+      return 'Could not unwrap Google Drive vault.';
+    }
+
+    final newSession = linked.session;
+    try {
+      // Snapshot local entries & decrypted attachment bytes under oldSession before closing DB.
+      final localEntries = await oldJournalRepo.getAllEntries(includeDeleted: true);
+      final localAttachments =
+          await oldAttRepo.getAllAttachments(includeDeleted: true);
+      final decryptedAttBytes = <String, Uint8List>{};
+      for (final att in localAttachments) {
+        if (!att.isDeleted) {
+          final bytes = await oldAttRepo.decryptAttachmentBytes(
+            attachment: att,
+            session: oldSession,
+          );
+          if (bytes != null) {
+            decryptedAttBytes[att.id] = bytes;
+          }
+        }
+      }
+      final currentSettings = ref.read(appSettingsProvider);
+
+      await oldDb.close();
+
+      final supportDir = await getApplicationSupportDirectory();
+      final dbFile = File(p.join(supportDir.path, 'memoir_vault.sqlite'));
+      final backupFile =
+          File(p.join(supportDir.path, 'memoir_vault_premigrate.sqlite.bak'));
+      if (await dbFile.exists()) {
+        if (await backupFile.exists()) await backupFile.delete();
+        await dbFile.rename(backupFile.path);
+      }
+
+      try {
+        final newDb = MemoirDatabase.openEncrypted(
+          pragmaHexKey: newSession.databasePragmaHexKey,
+          customFile: dbFile,
+        );
+        final newJournalRepo = JournalRepository(newDb);
+        final newAttRepo = AttachmentRepository(newDb, crypto, newJournalRepo);
+        final newSettingsRepo = SettingsRepository(newDb);
+
+        await newSettingsRepo.save(
+          currentSettings.copyWith(clearLastSyncError: true),
+        );
+
+        for (final entry in localEntries) {
+          await newJournalRepo.saveLocalEntry(
+            entry.copyWith(
+              clearBaseCloudRevision: true,
+              syncState: EntrySyncState.pending,
+            ),
+          );
+        }
+
+        for (final att in localAttachments) {
+          final clearBytes = decryptedAttBytes[att.id];
+          if (clearBytes != null) {
+            final reEncrypted = await crypto.encryptBytes(
+              plaintext: clearBytes,
+              key: newSession.masterKey,
+              aad: utf8.encode('memoir:attachment:${att.id}'),
+            );
+            await newAttRepo.saveEncryptedBlobFromSync(
+              attachment: att.copyWith(syncState: EntrySyncState.pending),
+              encryptedPayloadJson: reEncrypted.toJsonString(),
+            );
+            await newJournalRepo.enqueueSync(
+              entityType: 'attachment',
+              entityId: att.id,
+              operation: 'upsert',
+            );
+          }
+        }
+        await newDb.close();
+        if (await backupFile.exists()) await backupFile.delete();
+      } catch (e) {
+        if (await dbFile.exists()) await dbFile.delete();
+        if (await backupFile.exists()) await backupFile.rename(dbFile.path);
+        rethrow;
+      }
+
+      await ref.read(vaultProvider.notifier).switchToLinkedVault(
+            localEnvelope: linked.localEnvelope,
+            newSession: newSession,
+          );
+      state = state.copyWith(
+        clearMismatchEnvelope: true,
+        status: SyncOverallStatus.pending,
+        clearError: true,
+      );
+      await syncNow();
+      return null;
+    } catch (_) {
+      newSession.dispose();
+      return 'Failed to migrate local vault safely. Existing entries were preserved.';
+    }
   }
 
   Future<void> syncNow({bool interactiveAuth = false}) async {
@@ -376,6 +541,7 @@ class SyncController extends Notifier<SyncStatusState> {
           lastSyncedAtUtc: now,
           pendingCount: pending,
           conflictCount: report.conflictCount,
+          clearMismatchEnvelope: true,
           status: report.conflictCount > 0
               ? SyncOverallStatus.conflict
               : pending > 0
@@ -385,6 +551,17 @@ class SyncController extends Notifier<SyncStatusState> {
       } finally {
         httpClient.close();
       }
+    } on VaultMismatchException catch (e) {
+      const msg =
+          'This Google Drive already holds an encrypted MEMOIR vault from another device. Unlock and link it in Settings.';
+      await ref.read(appSettingsProvider.notifier).update(
+            (s) => s.copyWith(lastSyncError: msg),
+          );
+      state = state.copyWith(
+        status: SyncOverallStatus.vaultMismatch,
+        mismatchRemoteEnvelope: e.remoteEnvelope,
+        errorMessage: msg,
+      );
     } catch (e) {
       final msg = 'Sync paused: check connection or Google authorization.';
       await ref.read(appSettingsProvider.notifier).update(

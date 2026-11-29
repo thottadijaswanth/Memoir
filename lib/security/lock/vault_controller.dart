@@ -109,7 +109,7 @@ class VaultController extends Notifier<VaultState> {
     final autoLock = await _store.loadAutoLockMinutes();
     final themeRaw = await _store.loadThemeMode();
     final bioSupport = await _biometrics.checkSupport();
-    final bioEnabled = await _store.isBiometricEnabled();
+    final bioEnabled = await _biometrics.isEnabled();
 
     state = state.copyWith(
       status: envelope == null ? VaultStatus.needsSetup : VaultStatus.locked,
@@ -167,6 +167,61 @@ class VaultController extends Notifier<VaultState> {
     }
   }
 
+  /// Unlocks a remote Drive [KeyEnvelope] during onboarding (without transitioning away
+  /// until the user finishes optional biometric setup).
+  Future<bool> prepareLinkedVault({
+    required KeyEnvelope remoteEnvelope,
+    required String secret,
+    required bool isRecoveryKey,
+    String? localDevicePassword,
+  }) async {
+    state = state.copyWith(busy: true, clearError: true);
+    try {
+      final linked = await _crypto.linkRemoteEnvelope(
+        remoteEnvelope: remoteEnvelope,
+        secret: secret,
+        isRecoveryKey: isRecoveryKey,
+        localDevicePassword: localDevicePassword,
+      );
+      await _store.saveEnvelope(linked.localEnvelope);
+      _setSession(linked.session);
+      state = state.copyWith(
+        envelope: linked.localEnvelope,
+        session: linked.session,
+        busy: false,
+        clearError: true,
+      );
+      return true;
+    } on VaultCryptoException catch (e) {
+      state = state.copyWith(busy: false, errorMessage: e.message);
+      return false;
+    } catch (_) {
+      state = state.copyWith(
+        busy: false,
+        errorMessage: 'Could not unlock Drive vault. Verify your password or recovery key.',
+      );
+      return false;
+    }
+  }
+
+  /// Switches the active unlocked session to a linked vault envelope after DB migration.
+  Future<void> switchToLinkedVault({
+    required KeyEnvelope localEnvelope,
+    required VaultSession newSession,
+  }) async {
+    await _store.saveEnvelope(localEnvelope);
+    await _biometrics.disable();
+    _setSession(newSession);
+    state = state.copyWith(
+      status: VaultStatus.unlocked,
+      envelope: localEnvelope,
+      session: newSession,
+      biometricEnabled: false,
+      clearError: true,
+    );
+    _resetInactivityTimer();
+  }
+
   void completeOnboardingUnlock() {
     if (state.session == null) return;
     state = state.copyWith(status: VaultStatus.unlocked, clearError: true);
@@ -204,26 +259,34 @@ class VaultController extends Notifier<VaultState> {
   }
 
   Future<bool> unlockWithBiometric() async {
-    if (!state.biometricEnabled) return false;
+    if (!state.biometricEnabled || state.busy) return false;
     state = state.copyWith(busy: true, clearError: true);
-    final outcome = await _biometrics.unlock();
-    if (outcome.success && outcome.session != null) {
-      _setSession(outcome.session);
+    try {
+      final outcome = await _biometrics.unlock();
+      if (outcome.success && outcome.session != null) {
+        _setSession(outcome.session);
+        state = state.copyWith(
+          status: VaultStatus.unlocked,
+          session: outcome.session,
+          busy: false,
+          clearError: true,
+        );
+        _resetInactivityTimer();
+        return true;
+      }
       state = state.copyWith(
-        status: VaultStatus.unlocked,
-        session: outcome.session,
         busy: false,
-        clearError: true,
+        biometricEnabled: outcome.invalidated ? false : state.biometricEnabled,
+        errorMessage: outcome.errorMessage,
       );
-      _resetInactivityTimer();
-      return true;
+      return false;
+    } catch (_) {
+      state = state.copyWith(
+        busy: false,
+        errorMessage: 'Biometric unlock failed. Please unlock with your password.',
+      );
+      return false;
     }
-    state = state.copyWith(
-      busy: false,
-      biometricEnabled: outcome.invalidated ? false : state.biometricEnabled,
-      errorMessage: outcome.errorMessage,
-    );
-    return false;
   }
 
   Future<bool> recoverWithKey({

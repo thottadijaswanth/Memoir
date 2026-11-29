@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:googleapis/drive/v3.dart' as drive;
 import 'package:http/http.dart' as http;
 import 'package:memoir/security/storage/secure_key_store.dart';
@@ -88,14 +89,27 @@ class PlatformGoogleAuthService implements GoogleAuthService {
     if (Platform.isAndroid) {
       try {
         await _ensureAndroidInit();
-        _androidAccount ??=
-            await GoogleSignIn.instance.attemptLightweightAuthentication();
+        if (_androidAccount == null &&
+            OAuthConfig.androidServerClientId.isNotEmpty) {
+          _androidAccount =
+              await GoogleSignIn.instance.attemptLightweightAuthentication();
+        }
         final acc = _androidAccount;
-        if (acc == null) return null;
-        return GoogleAccountIdentity(
-          email: acc.email,
-          displayName: acc.displayName,
-        );
+        if (acc != null) {
+          return GoogleAccountIdentity(
+            email: acc.email,
+            displayName: acc.displayName,
+          );
+        }
+        final saved = await _keyStore.loadOAuthTokens();
+        final email = saved?['email'] as String?;
+        if (email != null && email.isNotEmpty) {
+          return GoogleAccountIdentity(
+            email: email,
+            displayName: saved?['displayName'] as String?,
+          );
+        }
+        return null;
       } catch (_) {
         return null;
       }
@@ -118,15 +132,42 @@ class PlatformGoogleAuthService implements GoogleAuthService {
   Future<GoogleAccountIdentity> signIn() async {
     if (Platform.isAndroid) {
       await _ensureAndroidInit();
-      final account = await GoogleSignIn.instance.authenticate(
-        scopeHint: OAuthConfig.scopes,
-      );
-      await account.authorizationClient.authorizeScopes(OAuthConfig.scopes);
-      _androidAccount = account;
-      return GoogleAccountIdentity(
-        email: account.email,
-        displayName: account.displayName,
-      );
+      // Credential Manager `authenticate()` requires a Web serverClientId.
+      // When only an Android OAuth Client ID (package + SHA-1) is configured,
+      // Play Services `AuthorizationClient.authorizeScopes` handles both
+      // account selection and `drive.appdata` + `email` consent directly.
+      if (OAuthConfig.androidServerClientId.isNotEmpty) {
+        try {
+          final account = await GoogleSignIn.instance.authenticate(
+            scopeHint: OAuthConfig.scopes,
+          );
+          await account.authorizationClient.authorizeScopes(OAuthConfig.scopes);
+          _androidAccount = account;
+          await _keyStore.saveOAuthTokens({
+            'email': account.email,
+            'displayName': account.displayName,
+            'authMode': 'android_credential_manager',
+          });
+          return GoogleAccountIdentity(
+            email: account.email,
+            displayName: account.displayName,
+          );
+        } on GoogleSignInException catch (e) {
+          if (e.code != GoogleSignInExceptionCode.clientConfigurationError) {
+            rethrow;
+          }
+        }
+      }
+
+      final authz = await GoogleSignIn.instance.authorizationClient
+          .authorizeScopes(OAuthConfig.scopes);
+      final identity = await _fetchUserInfo(authz.accessToken);
+      await _keyStore.saveOAuthTokens({
+        'email': identity.email,
+        'displayName': identity.displayName,
+        'authMode': 'android_authz_client',
+      });
+      return identity;
     }
 
     if (Platform.isWindows) {
@@ -141,8 +182,11 @@ class PlatformGoogleAuthService implements GoogleAuthService {
   @override
   Future<void> signOut() async {
     if (Platform.isAndroid) {
-      await _ensureAndroidInit();
-      await GoogleSignIn.instance.signOut();
+      await _keyStore.clearOAuthTokens();
+      try {
+        await _ensureAndroidInit();
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
       _androidAccount = null;
       return;
     }
@@ -157,20 +201,44 @@ class PlatformGoogleAuthService implements GoogleAuthService {
   }) async {
     if (Platform.isAndroid) {
       await _ensureAndroidInit();
-      _androidAccount ??=
-          await GoogleSignIn.instance.attemptLightweightAuthentication();
+      if (_androidAccount == null &&
+          OAuthConfig.androidServerClientId.isNotEmpty) {
+        try {
+          _androidAccount =
+              await GoogleSignIn.instance.attemptLightweightAuthentication();
+        } catch (_) {}
+      }
       final account = _androidAccount;
-      if (account == null) return null;
-      final authz = await account.authorizationClient.authorizationForScopes(
-            OAuthConfig.scopes,
-          ) ??
-          (interactive
-              ? await account.authorizationClient.authorizeScopes(
-                  OAuthConfig.scopes,
-                )
-              : null);
-      if (authz == null) return null;
-      return _BearerAuthHttpClient(authz.accessToken);
+      if (account != null) {
+        final authz = await account.authorizationClient.authorizationForScopes(
+              OAuthConfig.scopes,
+            ) ??
+            (interactive
+                ? await account.authorizationClient.authorizeScopes(
+                    OAuthConfig.scopes,
+                  )
+                : null);
+        if (authz == null) return null;
+        return _BearerAuthHttpClient(authz.accessToken);
+      }
+
+      final saved = await _keyStore.loadOAuthTokens();
+      final savedEmail = saved?['email'] as String?;
+      if (savedEmail == null && !interactive) return null;
+
+      final tokenData = await GoogleSignInPlatform.instance
+          .clientAuthorizationTokensForScopes(
+            ClientAuthorizationTokensForScopesParameters(
+              request: AuthorizationRequestDetails(
+                scopes: OAuthConfig.scopes,
+                userId: null,
+                email: savedEmail,
+                promptIfUnauthorized: interactive,
+              ),
+            ),
+          );
+      if (tokenData == null) return null;
+      return _BearerAuthHttpClient(tokenData.accessToken);
     }
 
     if (Platform.isWindows) {
@@ -180,6 +248,21 @@ class PlatformGoogleAuthService implements GoogleAuthService {
     }
 
     return null;
+  }
+
+  Future<GoogleAccountIdentity> _fetchUserInfo(String accessToken) async {
+    final userInfoResp = await http.get(
+      Uri.https('www.googleapis.com', '/oauth2/v2/userinfo'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    );
+    String email = 'Connected Google Account';
+    String? displayName;
+    if (userInfoResp.statusCode == 200) {
+      final info = jsonDecode(userInfoResp.body) as Map<String, dynamic>;
+      email = (info['email'] as String?) ?? email;
+      displayName = info['name'] as String?;
+    }
+    return GoogleAccountIdentity(email: email, displayName: displayName);
   }
 
   Future<GoogleAccountIdentity> _signInWindowsPkce() async {

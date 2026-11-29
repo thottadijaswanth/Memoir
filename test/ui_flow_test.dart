@@ -51,6 +51,37 @@ class _NoopBiometricService extends BiometricService {
       BiometricSupportStatus.unavailable;
 }
 
+class _FakeWorkingBiometricService extends BiometricService {
+  _FakeWorkingBiometricService(
+    SecureKeyStore store,
+    CryptoEngine crypto,
+    this.mekToReturn,
+  ) : super(keyStore: store, crypto: crypto);
+
+  final dynamic mekToReturn;
+  int unlockAttempts = 0;
+  bool shouldCancelNext = false;
+  final CryptoEngine _testCrypto = CryptoEngine(kdfParams: KdfParams.fastTest);
+
+  @override
+  Future<BiometricSupportStatus> checkSupport() async =>
+      BiometricSupportStatus.available;
+
+  @override
+  Future<bool> isEnabled() async => true;
+
+  @override
+  Future<BiometricOutcome> unlock() async {
+    unlockAttempts++;
+    if (shouldCancelNext) {
+      shouldCancelNext = false;
+      return BiometricOutcome.fail('Authentication cancelled.');
+    }
+    final session = await _testCrypto.createSessionFromMek(mekToReturn);
+    return BiometricOutcome.ok(session);
+  }
+}
+
 void main() {
   testWidgets('Onboarding enforces password rules and recovery key confirmation', (
     tester,
@@ -239,5 +270,68 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('New entry'), findsOneWidget);
+  });
+
+  testWidgets('LockScreen re-triggers biometrics on resume after backgrounding without stalling', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final store = _InMemoryKeyStore();
+    final crypto = CryptoEngine(kdfParams: KdfParams.fastTest);
+    final created = await tester.runAsync(
+      () => crypto.createVault(password: 'bio-test-pw-99'),
+    );
+    final mekCopy = created!.session.exportMasterKeyCopy();
+    created.session.dispose();
+    await store.saveEnvelope(created.envelope);
+
+    final bio = _FakeWorkingBiometricService(store, crypto, mekCopy);
+    bio.shouldCancelNext = true; // Simulate initial cancelled attempt
+
+    final container = ProviderContainer(
+      overrides: [
+        cryptoEngineProvider.overrideWithValue(crypto),
+        secureKeyStoreProvider.overrideWithValue(store),
+        biometricServiceProvider.overrideWithValue(bio),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    // Wait for VaultController._initialize() microtask to finish loading envelope & biometrics
+    container.read(vaultProvider);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: MemoirTheme.dark(),
+          home: const LockScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(bio.unlockAttempts, 1);
+    expect(container.read(vaultProvider).busy, isFalse);
+    expect(container.read(vaultProvider).status, VaultStatus.locked);
+
+    // Simulate real Android background -> foreground lifecycle transitions
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(bio.unlockAttempts, 2);
+    expect(container.read(vaultProvider).status, VaultStatus.unlocked);
   });
 }

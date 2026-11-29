@@ -90,6 +90,7 @@ class KeyEnvelope {
     required this.recoveryWrappedMek,
     required this.createdAtUtc,
     required this.updatedAtUtc,
+    this.isLocalPasswordOnly = false,
   });
 
   final int version;
@@ -102,6 +103,10 @@ class KeyEnvelope {
   final DateTime createdAtUtc;
   final DateTime updatedAtUtc;
 
+  /// True when this device re-wrapped the shared MEK under a device-local password
+  /// and should not overwrite the shared cloud password wrapper on Google Drive.
+  final bool isLocalPasswordOnly;
+
   KeyEnvelope copyWith({
     KdfParams? kdfParams,
     Uint8List? passwordSalt,
@@ -109,6 +114,7 @@ class KeyEnvelope {
     Uint8List? recoverySalt,
     EncryptedPayload? recoveryWrappedMek,
     DateTime? updatedAtUtc,
+    bool? isLocalPasswordOnly,
   }) {
     return KeyEnvelope(
       version: version,
@@ -120,6 +126,7 @@ class KeyEnvelope {
       recoveryWrappedMek: recoveryWrappedMek ?? this.recoveryWrappedMek,
       createdAtUtc: createdAtUtc,
       updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+      isLocalPasswordOnly: isLocalPasswordOnly ?? this.isLocalPasswordOnly,
     );
   }
 
@@ -133,6 +140,7 @@ class KeyEnvelope {
     'recWrappedMek': recoveryWrappedMek.toJson(),
     'createdAtUtc': createdAtUtc.toUtc().toIso8601String(),
     'updatedAtUtc': updatedAtUtc.toUtc().toIso8601String(),
+    if (isLocalPasswordOnly) 'isLocalOnly': true,
   };
 
   factory KeyEnvelope.fromJson(Map<String, dynamic> json) => KeyEnvelope(
@@ -149,6 +157,7 @@ class KeyEnvelope {
     ),
     createdAtUtc: DateTime.parse(json['createdAtUtc'] as String).toUtc(),
     updatedAtUtc: DateTime.parse(json['updatedAtUtc'] as String).toUtc(),
+    isLocalPasswordOnly: (json['isLocalOnly'] as bool?) ?? false,
   );
 
   String toJsonString() => jsonEncode(toJson());

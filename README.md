@@ -31,20 +31,6 @@ Pre-built releases are published directly on GitHub Releases:
 
 ---
 
-## Screenshots
-
-> *Screenshots from Android and Windows devices can be placed in `docs/screenshots/` and linked below.*
-
-| Home & Writing Space (Dark) | Journal Split View (Windows) |
-|---|---|
-| *Placeholder: Add `docs/screenshots/writing-dark.png`* | *Placeholder: Add `docs/screenshots/windows-timeline.png`* |
-
-| Monthly Calendar | Lock & Privacy Screen |
-|---|---|
-| *Placeholder: Add `docs/screenshots/calendar.png`* | *Placeholder: Add `docs/screenshots/lock-screen.png`* |
-
----
-
 ## Privacy & Security Overview
 
 MEMOIR has **no central server, no ads, no analytics, and no third-party AI processing**.

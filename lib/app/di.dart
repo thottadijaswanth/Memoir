@@ -345,7 +345,10 @@ class SyncController extends Notifier<SyncStatusState> {
       return e.message;
     } on GoogleSignInException catch (e) {
       return _formatGoogleSignInError(e);
-    } catch (_) {
+    } catch (e) {
+      if (Platform.isWindows) {
+        return 'Could not connect Google account: ${e.toString()}';
+      }
       return 'Could not connect Google account. Verify network connectivity and Google Play Services.';
     }
   }

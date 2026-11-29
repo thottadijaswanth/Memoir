@@ -280,7 +280,10 @@ class PlatformGoogleAuthService implements GoogleAuthService {
     final stateToken = _generateCodeVerifier(length: 32);
 
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final redirectUri = 'http://127.0.0.1:${server.port}/oauth2callback';
+    // Google Desktop OAuth clients registered with "http://localhost" in Cloud
+    // Console accept loopback redirects on any port via the loopback IP or the
+    // "localhost" hostname.  Use "localhost" to match the registered URI exactly.
+    final redirectUri = 'http://localhost:${server.port}/oauth2callback';
 
     try {
       final authUri = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {

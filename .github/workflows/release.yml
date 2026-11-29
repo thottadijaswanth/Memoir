@@ -42,15 +42,17 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > memoir-release.jks
-            cat <<EOF > android/key.properties
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "ERROR: ANDROID_KEYSTORE_BASE64 secret is not configured. Refusing to publish an unsigned/debug-signed APK."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > memoir-release.jks
+          cat <<EOF > android/key.properties
           storePassword=$KEYSTORE_PASSWORD
           keyPassword=$KEY_PASSWORD
           keyAlias=$KEY_ALIAS
           storeFile=../../memoir-release.jks
           EOF
-          fi
       - name: Build Android Release APK
         env:
           ANDROID_SERVER_CLIENT_ID: ${{ secrets.MEMOIR_GOOGLE_ANDROID_SERVER_CLIENT_ID }}

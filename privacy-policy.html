@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MEMOIR — Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #171918;
+      --surface: #202321;
+      --text: #F0EEE9;
+      --secondary: #B8B5AE;
+      --muted: #85857D;
+      --accent: #C9B78A;
+      --divider: #383A37;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #F4F0E7;
+        --surface: #FFFFFF;
+        --text: #35332F;
+        --secondary: #6F6B63;
+        --muted: #8B867E;
+        --accent: #857451;
+        --divider: #DDD8CF;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 48px 20px 80px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      line-height: 1.7;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 36px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--divider);
+    }
+    .brand {
+      font-family: Georgia, "Times New Roman", serif;
+      letter-spacing: 0.18em;
+      font-size: 13px;
+      color: var(--accent);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 500;
+      font-size: 32px;
+      margin: 0 0 8px;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+    }
+    h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 500;
+      font-size: 21px;
+      margin: 34px 0 12px;
+      color: var(--text);
+    }
+    p, li {
+      color: var(--secondary);
+      font-size: 15.5px;
+    }
+    ul {
+      padding-left: 20px;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    code {
+      background: var(--surface);
+      border: 1px solid var(--divider);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--divider);
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand">MEMOIR · Your quiet space</div>
+      <h1>Privacy Policy</h1>
+      <div class="meta">Last updated: November 29, 2026</div>
+    </header>
+
+    <p>
+      MEMOIR is a private, offline-first personal journaling application for Android and Windows.
+      Your privacy is the foundation of the application: MEMOIR is engineered so that neither the
+      developer nor any third party can read your diary entries.
+    </p>
+
+    <h2>1. Zero Developer Servers &amp; Zero Telemetry</h2>
+    <ul>
+      <li>MEMOIR does <strong>not</strong> operate any backend servers, central databases, user accounts, or analytics services.</li>
+      <li>MEMOIR contains <strong>zero</strong> advertising SDKs, behavioral tracking, crash-reporting trackers, or third-party AI processing of your writing.</li>
+      <li>Typography (<code>Lora</code> and <code>Inter</code>) is bundled offline inside the application so no font requests leave your device.</li>
+    </ul>
+
+    <h2>2. Client-Side Encryption Architecture</h2>
+    <p>All encryption and decryption happen locally on your device before data is written to disk or synchronized:</p>
+    <ul>
+      <li><strong>Master Encryption Key (MEK):</strong> A random 256-bit key generated on-device via a cryptographically secure random number generator.</li>
+      <li><strong>Password Key Derivation:</strong> Your password is never stored. MEMOIR derives a wrapping key using <strong>Argon2id</strong> (32 MiB memory, 3 iterations, parallelism 2) with a unique 16-byte random salt to wrap the MEK with <strong>AES-256-GCM</strong>.</li>
+      <li><strong>Recovery Key:</strong> An independent 160-bit recovery key (32 Crockford Base32 characters) wraps the same MEK via Argon2id and AES-256-GCM so you can reset a forgotten password locally without losing your entries.</li>
+      <li><strong>Content &amp; Attachment Encryption:</strong> Entries, search text, tags, moods, timestamps, attached images, and backup archives are encrypted using <strong>AES-256-GCM</strong> with fresh random 96-bit nonces and context-bound Additional Authenticated Data (AAD).</li>
+    </ul>
+
+    <h2>3. Local Storage &amp; Device Privacy</h2>
+    <ul>
+      <li><strong>Encrypted Database:</strong> Local journal data is stored in <code>memoir_vault.sqlite</code>, encrypted at rest using <strong>SQLite3MultipleCiphers</strong> with an HKDF-SHA256 subkey.</li>
+      <li><strong>Encrypted Attachments:</strong> Attached images are compressed in memory and saved on disk exclusively as AES-256-GCM ciphertext (<code>.enc</code>).</li>
+      <li><strong>Secure Storage &amp; Biometrics:</strong> Wrapped key metadata and optional OAuth tokens are stored using platform secure storage (Android Keystore / Windows Credential Manager &amp; DPAPI). Optional Android biometrics use hardware-gated <code>AndroidKeyStore</code> + <code>BiometricPrompt</code> <code>CryptoObject</code>; Windows Hello authorizes releasing a DPAPI-protected wrapper. Biometric templates are never accessed or stored by MEMOIR.</li>
+      <li><strong>Android Screen Privacy:</strong> MEMOIR sets <code>FLAG_SECURE</code> on Android to prevent journal screens from appearing in app-switcher previews or screenshots.</li>
+    </ul>
+
+    <h2>4. Google Drive Synchronization &amp; OAuth Permissions</h2>
+    <p>Google Drive synchronization is optional. When you connect your own Google account in <em>Settings &gt; Google Drive Sync</em>:</p>
+    <ul>
+      <li>MEMOIR uses Google OAuth 2.0 (<code>google_sign_in</code> on Android; OAuth 2.0 PKCE loopback on Windows) and never sees your Google password.</li>
+      <li>MEMOIR requests only <code>https://www.googleapis.com/auth/drive.appdata</code> (access limited strictly to MEMOIR's hidden Application Data Folder) and <code>email</code> (to display which account is connected). MEMOIR cannot access any other files or folders in your Google Drive.</li>
+      <li>Only opaque AES-256-GCM encrypted files (<code>entry_&lt;uuid&gt;.enc</code>, <code>att_&lt;uuid&gt;.enc</code>, <code>memoir_vault_envelope_v1.json</code>) are uploaded.</li>
+      <li>Standard file metadata (file existence, opaque filenames, encrypted byte sizes, modification timestamps, and opaque sync tags) is visible to Google Drive infrastructure.</li>
+    </ul>
+
+    <h2>5. Disconnecting Google Drive &amp; Deleting Data</h2>
+    <ul>
+      <li><strong>Disconnect Drive:</strong> Use <em>Settings &gt; Google Drive Sync &gt; Disconnect</em> in MEMOIR, or revoke access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+      <li><strong>Delete Cloud Data:</strong> In Google Drive web settings, go to <em>Manage Apps &gt; MEMOIR &gt; Options &gt; Delete hidden app data</em>.</li>
+      <li><strong>Delete Local Data:</strong> Delete entries inside MEMOIR (including Trash) or uninstall the app / remove its local application data directory.</li>
+    </ul>
+
+    <h2>6. Third-Party Services</h2>
+    <p>
+      MEMOIR communicates externally only with Google LLC (OAuth 2.0 and Google Drive API) when you explicitly
+      choose to connect Google Drive. Use of your Google Account is governed by the
+      <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.
+    </p>
+
+    <h2>7. Contact</h2>
+    <p>
+      For privacy or security questions, please open an issue on the
+      <a href="https://github.com/thottadijaswanth/Memoir/issues">MEMOIR GitHub repository</a>.
+    </p>
+
+    <footer>
+      <a href="./">MEMOIR Home</a> · <a href="https://github.com/thottadijaswanth/Memoir">GitHub Repository</a>
+    </footer>
+  </main>
+</body>
+</html>

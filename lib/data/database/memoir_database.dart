@@ -235,10 +235,24 @@ class MemoirDatabase extends _$MemoirDatabase {
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
-        await m.addColumn(entries, entries.linkedGoalIdsJson);
-        await m.addColumn(entries, entries.linkedOccasionIdsJson);
-        await m.createTable(goals);
-        await m.createTable(occasions);
+        // Guard each ADD COLUMN — if the DB was created at a higher schema
+        // version and then downgraded/reinstalled, the column may already exist.
+        for (final col in [
+          entries.linkedGoalIdsJson,
+          entries.linkedOccasionIdsJson,
+        ]) {
+          try {
+            await m.addColumn(entries, col);
+          } catch (_) {
+            // Column already exists — safe to ignore.
+          }
+        }
+        try {
+          await m.createTable(goals);
+        } catch (_) {}
+        try {
+          await m.createTable(occasions);
+        } catch (_) {}
         await customStatement(
           'CREATE INDEX IF NOT EXISTS idx_goals_updated ON goals(updated_at_utc DESC);',
         );
@@ -247,7 +261,9 @@ class MemoirDatabase extends _$MemoirDatabase {
         );
       }
       if (from < 3) {
-        await m.createTable(deletionTombstones);
+        try {
+          await m.createTable(deletionTombstones);
+        } catch (_) {}
         await customStatement(
           'CREATE INDEX IF NOT EXISTS idx_tombstones_entity ON deletion_tombstones(entity_type, entity_id);',
         );

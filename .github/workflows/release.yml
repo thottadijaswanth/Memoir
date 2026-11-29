@@ -1,0 +1,105 @@
+name: Release MEMOIR
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  build-android:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Configure Android Release Keystore (from GitHub Secrets)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > memoir-release.jks
+            cat <<EOF > android/key.properties
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=../../memoir-release.jks
+          EOF
+          fi
+      - name: Build Android Release APK
+        env:
+          ANDROID_SERVER_CLIENT_ID: ${{ secrets.MEMOIR_GOOGLE_ANDROID_SERVER_CLIENT_ID }}
+        run: |
+          flutter build apk --release \
+            --dart-define=MEMOIR_GOOGLE_ANDROID_SERVER_CLIENT_ID="$ANDROID_SERVER_CLIENT_ID"
+          cp build/app/outputs/flutter-apk/app-release.apk MEMOIR-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: MEMOIR-Android.apk
+
+  build-windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build Windows Release
+        env:
+          WIN_CLIENT_ID: ${{ secrets.MEMOIR_GOOGLE_WINDOWS_CLIENT_ID }}
+          WIN_CLIENT_SECRET: ${{ secrets.MEMOIR_GOOGLE_WINDOWS_CLIENT_SECRET }}
+        run: |
+          flutter build windows --release `
+            --dart-define=MEMOIR_GOOGLE_WINDOWS_CLIENT_ID="$env:WIN_CLIENT_ID" `
+            --dart-define=MEMOIR_GOOGLE_WINDOWS_CLIENT_SECRET="$env:WIN_CLIENT_SECRET"
+      - name: Package Windows Release ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "MEMOIR-Windows.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: MEMOIR-Windows.zip
+
+  publish-release:
+    needs: [build-android, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            artifacts/android-apk/MEMOIR-Android.apk
+            artifacts/windows-zip/MEMOIR-Windows.zip

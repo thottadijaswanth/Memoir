@@ -1,0 +1,73 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# VS Code local config
+.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+/dist/
+MEMOIR-*.apk
+MEMOIR-*.zip
+MEMOIR-*.exe
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio / Gradle local artifacts
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/app/build/
+/android/build/
+/android/.kotlin/
+/android/local.properties
+
+# Widget Preview related
+.widget_preview/
+
+# MEMOIR secrets, keystores, local databases & backups (NEVER commit)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+android/key.properties
+*.env
+*.env.*
+*.sqlite
+*.sqlite3
+*.db
+*.memoirbackup
+*recovery-key*.txt
+oauth_config.json
+client_secret*.json
+credentials*.json
+google-services.json

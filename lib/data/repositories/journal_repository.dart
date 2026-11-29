@@ -416,6 +416,8 @@ class JournalRepository {
           revision: 1,
           syncState: EntrySyncState.pending,
           attachmentIds: conflict.remoteEntry.attachmentIds,
+          linkedGoalIds: conflict.remoteEntry.linkedGoalIds,
+          linkedOccasionIds: conflict.remoteEntry.linkedOccasionIds,
         );
         await _db.into(_db.entries).insert(_toCompanion(copyEntry));
         await _enqueueSyncLocked(
@@ -450,6 +452,8 @@ class JournalRepository {
       isDeleted: Value(e.isDeleted),
       deletedAtUtc: Value(e.deletedAtUtc?.toUtc()),
       attachmentIdsJson: Value(jsonEncode(e.attachmentIds)),
+      linkedGoalIdsJson: Value(jsonEncode(e.linkedGoalIds)),
+      linkedOccasionIdsJson: Value(jsonEncode(e.linkedOccasionIds)),
     );
   }
 
@@ -477,6 +481,12 @@ class JournalRepository {
       isDeleted: row.isDeleted,
       deletedAtUtc: row.deletedAtUtc?.toUtc(),
       attachmentIds: (jsonDecode(row.attachmentIdsJson) as List<dynamic>)
+          .map((e) => e.toString())
+          .toList(),
+      linkedGoalIds: (jsonDecode(row.linkedGoalIdsJson) as List<dynamic>)
+          .map((e) => e.toString())
+          .toList(),
+      linkedOccasionIds: (jsonDecode(row.linkedOccasionIdsJson) as List<dynamic>)
           .map((e) => e.toString())
           .toList(),
     );

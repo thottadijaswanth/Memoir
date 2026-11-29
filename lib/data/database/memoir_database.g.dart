@@ -199,6 +199,31 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         requiredDuringInsert: false,
         defaultValue: const Constant('[]'),
       );
+  static const VerificationMeta _linkedGoalIdsJsonMeta = const VerificationMeta(
+    'linkedGoalIdsJson',
+  );
+  @override
+  late final GeneratedColumn<String> linkedGoalIdsJson =
+      GeneratedColumn<String>(
+        'linked_goal_ids_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      );
+  static const VerificationMeta _linkedOccasionIdsJsonMeta =
+      const VerificationMeta('linkedOccasionIdsJson');
+  @override
+  late final GeneratedColumn<String> linkedOccasionIdsJson =
+      GeneratedColumn<String>(
+        'linked_occasion_ids_json',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -218,6 +243,8 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
     isDeleted,
     deletedAtUtc,
     attachmentIdsJson,
+    linkedGoalIdsJson,
+    linkedOccasionIdsJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -363,6 +390,24 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         ),
       );
     }
+    if (data.containsKey('linked_goal_ids_json')) {
+      context.handle(
+        _linkedGoalIdsJsonMeta,
+        linkedGoalIdsJson.isAcceptableOrUnknown(
+          data['linked_goal_ids_json']!,
+          _linkedGoalIdsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('linked_occasion_ids_json')) {
+      context.handle(
+        _linkedOccasionIdsJsonMeta,
+        linkedOccasionIdsJson.isAcceptableOrUnknown(
+          data['linked_occasion_ids_json']!,
+          _linkedOccasionIdsJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -440,6 +485,14 @@ class $EntriesTable extends Entries with TableInfo<$EntriesTable, Entry> {
         DriftSqlType.string,
         data['${effectivePrefix}attachment_ids_json'],
       )!,
+      linkedGoalIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}linked_goal_ids_json'],
+      )!,
+      linkedOccasionIdsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}linked_occasion_ids_json'],
+      )!,
     );
   }
 
@@ -467,6 +520,8 @@ class Entry extends DataClass implements Insertable<Entry> {
   final bool isDeleted;
   final DateTime? deletedAtUtc;
   final String attachmentIdsJson;
+  final String linkedGoalIdsJson;
+  final String linkedOccasionIdsJson;
   const Entry({
     required this.id,
     required this.entryDate,
@@ -485,6 +540,8 @@ class Entry extends DataClass implements Insertable<Entry> {
     required this.isDeleted,
     this.deletedAtUtc,
     required this.attachmentIdsJson,
+    required this.linkedGoalIdsJson,
+    required this.linkedOccasionIdsJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -518,6 +575,8 @@ class Entry extends DataClass implements Insertable<Entry> {
       map['deleted_at_utc'] = Variable<DateTime>(deletedAtUtc);
     }
     map['attachment_ids_json'] = Variable<String>(attachmentIdsJson);
+    map['linked_goal_ids_json'] = Variable<String>(linkedGoalIdsJson);
+    map['linked_occasion_ids_json'] = Variable<String>(linkedOccasionIdsJson);
     return map;
   }
 
@@ -550,6 +609,8 @@ class Entry extends DataClass implements Insertable<Entry> {
           ? const Value.absent()
           : Value(deletedAtUtc),
       attachmentIdsJson: Value(attachmentIdsJson),
+      linkedGoalIdsJson: Value(linkedGoalIdsJson),
+      linkedOccasionIdsJson: Value(linkedOccasionIdsJson),
     );
   }
 
@@ -578,6 +639,10 @@ class Entry extends DataClass implements Insertable<Entry> {
       isDeleted: serializer.fromJson<bool>(json['isDeleted']),
       deletedAtUtc: serializer.fromJson<DateTime?>(json['deletedAtUtc']),
       attachmentIdsJson: serializer.fromJson<String>(json['attachmentIdsJson']),
+      linkedGoalIdsJson: serializer.fromJson<String>(json['linkedGoalIdsJson']),
+      linkedOccasionIdsJson: serializer.fromJson<String>(
+        json['linkedOccasionIdsJson'],
+      ),
     );
   }
   @override
@@ -601,6 +666,8 @@ class Entry extends DataClass implements Insertable<Entry> {
       'isDeleted': serializer.toJson<bool>(isDeleted),
       'deletedAtUtc': serializer.toJson<DateTime?>(deletedAtUtc),
       'attachmentIdsJson': serializer.toJson<String>(attachmentIdsJson),
+      'linkedGoalIdsJson': serializer.toJson<String>(linkedGoalIdsJson),
+      'linkedOccasionIdsJson': serializer.toJson<String>(linkedOccasionIdsJson),
     };
   }
 
@@ -622,6 +689,8 @@ class Entry extends DataClass implements Insertable<Entry> {
     bool? isDeleted,
     Value<DateTime?> deletedAtUtc = const Value.absent(),
     String? attachmentIdsJson,
+    String? linkedGoalIdsJson,
+    String? linkedOccasionIdsJson,
   }) => Entry(
     id: id ?? this.id,
     entryDate: entryDate ?? this.entryDate,
@@ -642,6 +711,8 @@ class Entry extends DataClass implements Insertable<Entry> {
     isDeleted: isDeleted ?? this.isDeleted,
     deletedAtUtc: deletedAtUtc.present ? deletedAtUtc.value : this.deletedAtUtc,
     attachmentIdsJson: attachmentIdsJson ?? this.attachmentIdsJson,
+    linkedGoalIdsJson: linkedGoalIdsJson ?? this.linkedGoalIdsJson,
+    linkedOccasionIdsJson: linkedOccasionIdsJson ?? this.linkedOccasionIdsJson,
   );
   Entry copyWithCompanion(EntriesCompanion data) {
     return Entry(
@@ -678,6 +749,12 @@ class Entry extends DataClass implements Insertable<Entry> {
       attachmentIdsJson: data.attachmentIdsJson.present
           ? data.attachmentIdsJson.value
           : this.attachmentIdsJson,
+      linkedGoalIdsJson: data.linkedGoalIdsJson.present
+          ? data.linkedGoalIdsJson.value
+          : this.linkedGoalIdsJson,
+      linkedOccasionIdsJson: data.linkedOccasionIdsJson.present
+          ? data.linkedOccasionIdsJson.value
+          : this.linkedOccasionIdsJson,
     );
   }
 
@@ -700,7 +777,9 @@ class Entry extends DataClass implements Insertable<Entry> {
           ..write('syncState: $syncState, ')
           ..write('isDeleted: $isDeleted, ')
           ..write('deletedAtUtc: $deletedAtUtc, ')
-          ..write('attachmentIdsJson: $attachmentIdsJson')
+          ..write('attachmentIdsJson: $attachmentIdsJson, ')
+          ..write('linkedGoalIdsJson: $linkedGoalIdsJson, ')
+          ..write('linkedOccasionIdsJson: $linkedOccasionIdsJson')
           ..write(')'))
         .toString();
   }
@@ -724,6 +803,8 @@ class Entry extends DataClass implements Insertable<Entry> {
     isDeleted,
     deletedAtUtc,
     attachmentIdsJson,
+    linkedGoalIdsJson,
+    linkedOccasionIdsJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -745,7 +826,9 @@ class Entry extends DataClass implements Insertable<Entry> {
           other.syncState == this.syncState &&
           other.isDeleted == this.isDeleted &&
           other.deletedAtUtc == this.deletedAtUtc &&
-          other.attachmentIdsJson == this.attachmentIdsJson);
+          other.attachmentIdsJson == this.attachmentIdsJson &&
+          other.linkedGoalIdsJson == this.linkedGoalIdsJson &&
+          other.linkedOccasionIdsJson == this.linkedOccasionIdsJson);
 }
 
 class EntriesCompanion extends UpdateCompanion<Entry> {
@@ -766,6 +849,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
   final Value<bool> isDeleted;
   final Value<DateTime?> deletedAtUtc;
   final Value<String> attachmentIdsJson;
+  final Value<String> linkedGoalIdsJson;
+  final Value<String> linkedOccasionIdsJson;
   final Value<int> rowid;
   const EntriesCompanion({
     this.id = const Value.absent(),
@@ -785,6 +870,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.isDeleted = const Value.absent(),
     this.deletedAtUtc = const Value.absent(),
     this.attachmentIdsJson = const Value.absent(),
+    this.linkedGoalIdsJson = const Value.absent(),
+    this.linkedOccasionIdsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   EntriesCompanion.insert({
@@ -805,6 +892,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     this.isDeleted = const Value.absent(),
     this.deletedAtUtc = const Value.absent(),
     this.attachmentIdsJson = const Value.absent(),
+    this.linkedGoalIdsJson = const Value.absent(),
+    this.linkedOccasionIdsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        entryDate = Value(entryDate),
@@ -830,6 +919,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Expression<bool>? isDeleted,
     Expression<DateTime>? deletedAtUtc,
     Expression<String>? attachmentIdsJson,
+    Expression<String>? linkedGoalIdsJson,
+    Expression<String>? linkedOccasionIdsJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -850,6 +941,9 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       if (isDeleted != null) 'is_deleted': isDeleted,
       if (deletedAtUtc != null) 'deleted_at_utc': deletedAtUtc,
       if (attachmentIdsJson != null) 'attachment_ids_json': attachmentIdsJson,
+      if (linkedGoalIdsJson != null) 'linked_goal_ids_json': linkedGoalIdsJson,
+      if (linkedOccasionIdsJson != null)
+        'linked_occasion_ids_json': linkedOccasionIdsJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -872,6 +966,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     Value<bool>? isDeleted,
     Value<DateTime?>? deletedAtUtc,
     Value<String>? attachmentIdsJson,
+    Value<String>? linkedGoalIdsJson,
+    Value<String>? linkedOccasionIdsJson,
     Value<int>? rowid,
   }) {
     return EntriesCompanion(
@@ -892,6 +988,9 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
       isDeleted: isDeleted ?? this.isDeleted,
       deletedAtUtc: deletedAtUtc ?? this.deletedAtUtc,
       attachmentIdsJson: attachmentIdsJson ?? this.attachmentIdsJson,
+      linkedGoalIdsJson: linkedGoalIdsJson ?? this.linkedGoalIdsJson,
+      linkedOccasionIdsJson:
+          linkedOccasionIdsJson ?? this.linkedOccasionIdsJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -950,6 +1049,14 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
     if (attachmentIdsJson.present) {
       map['attachment_ids_json'] = Variable<String>(attachmentIdsJson.value);
     }
+    if (linkedGoalIdsJson.present) {
+      map['linked_goal_ids_json'] = Variable<String>(linkedGoalIdsJson.value);
+    }
+    if (linkedOccasionIdsJson.present) {
+      map['linked_occasion_ids_json'] = Variable<String>(
+        linkedOccasionIdsJson.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -976,6 +1083,8 @@ class EntriesCompanion extends UpdateCompanion<Entry> {
           ..write('isDeleted: $isDeleted, ')
           ..write('deletedAtUtc: $deletedAtUtc, ')
           ..write('attachmentIdsJson: $attachmentIdsJson, ')
+          ..write('linkedGoalIdsJson: $linkedGoalIdsJson, ')
+          ..write('linkedOccasionIdsJson: $linkedOccasionIdsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2870,6 +2979,1941 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
   }
 }
 
+class $GoalsTable extends Goals with TableInfo<$GoalsTable, Goal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GoalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<String> startDate = GeneratedColumn<String>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetDateMeta = const VerificationMeta(
+    'targetDate',
+  );
+  @override
+  late final GeneratedColumn<String> targetDate = GeneratedColumn<String>(
+    'target_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _progressPercentMeta = const VerificationMeta(
+    'progressPercent',
+  );
+  @override
+  late final GeneratedColumn<int> progressPercent = GeneratedColumn<int>(
+    'progress_percent',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _milestonesJsonMeta = const VerificationMeta(
+    'milestonesJson',
+  );
+  @override
+  late final GeneratedColumn<String> milestonesJson = GeneratedColumn<String>(
+    'milestones_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('notStarted'),
+  );
+  static const VerificationMeta _reminderEnabledMeta = const VerificationMeta(
+    'reminderEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> reminderEnabled = GeneratedColumn<bool>(
+    'reminder_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("reminder_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtUtcMeta = const VerificationMeta(
+    'createdAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAtUtc = GeneratedColumn<DateTime>(
+    'created_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtUtcMeta = const VerificationMeta(
+    'updatedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAtUtc = GeneratedColumn<DateTime>(
+    'updated_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _baseCloudRevisionMeta = const VerificationMeta(
+    'baseCloudRevision',
+  );
+  @override
+  late final GeneratedColumn<String> baseCloudRevision =
+      GeneratedColumn<String>(
+        'base_cloud_revision',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _cloudFileIdMeta = const VerificationMeta(
+    'cloudFileId',
+  );
+  @override
+  late final GeneratedColumn<String> cloudFileId = GeneratedColumn<String>(
+    'cloud_file_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncStateMeta = const VerificationMeta(
+    'syncState',
+  );
+  @override
+  late final GeneratedColumn<String> syncState = GeneratedColumn<String>(
+    'sync_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _isDeletedMeta = const VerificationMeta(
+    'isDeleted',
+  );
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+    'is_deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _deletedAtUtcMeta = const VerificationMeta(
+    'deletedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAtUtc = GeneratedColumn<DateTime>(
+    'deleted_at_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    description,
+    startDate,
+    targetDate,
+    progressPercent,
+    milestonesJson,
+    status,
+    reminderEnabled,
+    createdAtUtc,
+    updatedAtUtc,
+    revision,
+    baseCloudRevision,
+    cloudFileId,
+    syncState,
+    isDeleted,
+    deletedAtUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'goals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Goal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    if (data.containsKey('target_date')) {
+      context.handle(
+        _targetDateMeta,
+        targetDate.isAcceptableOrUnknown(data['target_date']!, _targetDateMeta),
+      );
+    }
+    if (data.containsKey('progress_percent')) {
+      context.handle(
+        _progressPercentMeta,
+        progressPercent.isAcceptableOrUnknown(
+          data['progress_percent']!,
+          _progressPercentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('milestones_json')) {
+      context.handle(
+        _milestonesJsonMeta,
+        milestonesJson.isAcceptableOrUnknown(
+          data['milestones_json']!,
+          _milestonesJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('reminder_enabled')) {
+      context.handle(
+        _reminderEnabledMeta,
+        reminderEnabled.isAcceptableOrUnknown(
+          data['reminder_enabled']!,
+          _reminderEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at_utc')) {
+      context.handle(
+        _createdAtUtcMeta,
+        createdAtUtc.isAcceptableOrUnknown(
+          data['created_at_utc']!,
+          _createdAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtUtcMeta);
+    }
+    if (data.containsKey('updated_at_utc')) {
+      context.handle(
+        _updatedAtUtcMeta,
+        updatedAtUtc.isAcceptableOrUnknown(
+          data['updated_at_utc']!,
+          _updatedAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtUtcMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    }
+    if (data.containsKey('base_cloud_revision')) {
+      context.handle(
+        _baseCloudRevisionMeta,
+        baseCloudRevision.isAcceptableOrUnknown(
+          data['base_cloud_revision']!,
+          _baseCloudRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cloud_file_id')) {
+      context.handle(
+        _cloudFileIdMeta,
+        cloudFileId.isAcceptableOrUnknown(
+          data['cloud_file_id']!,
+          _cloudFileIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sync_state')) {
+      context.handle(
+        _syncStateMeta,
+        syncState.isAcceptableOrUnknown(data['sync_state']!, _syncStateMeta),
+      );
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(
+        _isDeletedMeta,
+        isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta),
+      );
+    }
+    if (data.containsKey('deleted_at_utc')) {
+      context.handle(
+        _deletedAtUtcMeta,
+        deletedAtUtc.isAcceptableOrUnknown(
+          data['deleted_at_utc']!,
+          _deletedAtUtcMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Goal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Goal(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_date'],
+      )!,
+      targetDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_date'],
+      ),
+      progressPercent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}progress_percent'],
+      )!,
+      milestonesJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}milestones_json'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      reminderEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}reminder_enabled'],
+      )!,
+      createdAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at_utc'],
+      )!,
+      updatedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at_utc'],
+      )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
+      baseCloudRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}base_cloud_revision'],
+      ),
+      cloudFileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cloud_file_id'],
+      ),
+      syncState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_state'],
+      )!,
+      isDeleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_deleted'],
+      )!,
+      deletedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at_utc'],
+      ),
+    );
+  }
+
+  @override
+  $GoalsTable createAlias(String alias) {
+    return $GoalsTable(attachedDatabase, alias);
+  }
+}
+
+class Goal extends DataClass implements Insertable<Goal> {
+  final String id;
+  final String title;
+  final String? description;
+  final String startDate;
+  final String? targetDate;
+  final int progressPercent;
+  final String milestonesJson;
+  final String status;
+  final bool reminderEnabled;
+  final DateTime createdAtUtc;
+  final DateTime updatedAtUtc;
+  final int revision;
+  final String? baseCloudRevision;
+  final String? cloudFileId;
+  final String syncState;
+  final bool isDeleted;
+  final DateTime? deletedAtUtc;
+  const Goal({
+    required this.id,
+    required this.title,
+    this.description,
+    required this.startDate,
+    this.targetDate,
+    required this.progressPercent,
+    required this.milestonesJson,
+    required this.status,
+    required this.reminderEnabled,
+    required this.createdAtUtc,
+    required this.updatedAtUtc,
+    required this.revision,
+    this.baseCloudRevision,
+    this.cloudFileId,
+    required this.syncState,
+    required this.isDeleted,
+    this.deletedAtUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    map['start_date'] = Variable<String>(startDate);
+    if (!nullToAbsent || targetDate != null) {
+      map['target_date'] = Variable<String>(targetDate);
+    }
+    map['progress_percent'] = Variable<int>(progressPercent);
+    map['milestones_json'] = Variable<String>(milestonesJson);
+    map['status'] = Variable<String>(status);
+    map['reminder_enabled'] = Variable<bool>(reminderEnabled);
+    map['created_at_utc'] = Variable<DateTime>(createdAtUtc);
+    map['updated_at_utc'] = Variable<DateTime>(updatedAtUtc);
+    map['revision'] = Variable<int>(revision);
+    if (!nullToAbsent || baseCloudRevision != null) {
+      map['base_cloud_revision'] = Variable<String>(baseCloudRevision);
+    }
+    if (!nullToAbsent || cloudFileId != null) {
+      map['cloud_file_id'] = Variable<String>(cloudFileId);
+    }
+    map['sync_state'] = Variable<String>(syncState);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    if (!nullToAbsent || deletedAtUtc != null) {
+      map['deleted_at_utc'] = Variable<DateTime>(deletedAtUtc);
+    }
+    return map;
+  }
+
+  GoalsCompanion toCompanion(bool nullToAbsent) {
+    return GoalsCompanion(
+      id: Value(id),
+      title: Value(title),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      startDate: Value(startDate),
+      targetDate: targetDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetDate),
+      progressPercent: Value(progressPercent),
+      milestonesJson: Value(milestonesJson),
+      status: Value(status),
+      reminderEnabled: Value(reminderEnabled),
+      createdAtUtc: Value(createdAtUtc),
+      updatedAtUtc: Value(updatedAtUtc),
+      revision: Value(revision),
+      baseCloudRevision: baseCloudRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseCloudRevision),
+      cloudFileId: cloudFileId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cloudFileId),
+      syncState: Value(syncState),
+      isDeleted: Value(isDeleted),
+      deletedAtUtc: deletedAtUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAtUtc),
+    );
+  }
+
+  factory Goal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Goal(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      description: serializer.fromJson<String?>(json['description']),
+      startDate: serializer.fromJson<String>(json['startDate']),
+      targetDate: serializer.fromJson<String?>(json['targetDate']),
+      progressPercent: serializer.fromJson<int>(json['progressPercent']),
+      milestonesJson: serializer.fromJson<String>(json['milestonesJson']),
+      status: serializer.fromJson<String>(json['status']),
+      reminderEnabled: serializer.fromJson<bool>(json['reminderEnabled']),
+      createdAtUtc: serializer.fromJson<DateTime>(json['createdAtUtc']),
+      updatedAtUtc: serializer.fromJson<DateTime>(json['updatedAtUtc']),
+      revision: serializer.fromJson<int>(json['revision']),
+      baseCloudRevision: serializer.fromJson<String?>(
+        json['baseCloudRevision'],
+      ),
+      cloudFileId: serializer.fromJson<String?>(json['cloudFileId']),
+      syncState: serializer.fromJson<String>(json['syncState']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      deletedAtUtc: serializer.fromJson<DateTime?>(json['deletedAtUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'description': serializer.toJson<String?>(description),
+      'startDate': serializer.toJson<String>(startDate),
+      'targetDate': serializer.toJson<String?>(targetDate),
+      'progressPercent': serializer.toJson<int>(progressPercent),
+      'milestonesJson': serializer.toJson<String>(milestonesJson),
+      'status': serializer.toJson<String>(status),
+      'reminderEnabled': serializer.toJson<bool>(reminderEnabled),
+      'createdAtUtc': serializer.toJson<DateTime>(createdAtUtc),
+      'updatedAtUtc': serializer.toJson<DateTime>(updatedAtUtc),
+      'revision': serializer.toJson<int>(revision),
+      'baseCloudRevision': serializer.toJson<String?>(baseCloudRevision),
+      'cloudFileId': serializer.toJson<String?>(cloudFileId),
+      'syncState': serializer.toJson<String>(syncState),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'deletedAtUtc': serializer.toJson<DateTime?>(deletedAtUtc),
+    };
+  }
+
+  Goal copyWith({
+    String? id,
+    String? title,
+    Value<String?> description = const Value.absent(),
+    String? startDate,
+    Value<String?> targetDate = const Value.absent(),
+    int? progressPercent,
+    String? milestonesJson,
+    String? status,
+    bool? reminderEnabled,
+    DateTime? createdAtUtc,
+    DateTime? updatedAtUtc,
+    int? revision,
+    Value<String?> baseCloudRevision = const Value.absent(),
+    Value<String?> cloudFileId = const Value.absent(),
+    String? syncState,
+    bool? isDeleted,
+    Value<DateTime?> deletedAtUtc = const Value.absent(),
+  }) => Goal(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    description: description.present ? description.value : this.description,
+    startDate: startDate ?? this.startDate,
+    targetDate: targetDate.present ? targetDate.value : this.targetDate,
+    progressPercent: progressPercent ?? this.progressPercent,
+    milestonesJson: milestonesJson ?? this.milestonesJson,
+    status: status ?? this.status,
+    reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+    createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+    updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+    revision: revision ?? this.revision,
+    baseCloudRevision: baseCloudRevision.present
+        ? baseCloudRevision.value
+        : this.baseCloudRevision,
+    cloudFileId: cloudFileId.present ? cloudFileId.value : this.cloudFileId,
+    syncState: syncState ?? this.syncState,
+    isDeleted: isDeleted ?? this.isDeleted,
+    deletedAtUtc: deletedAtUtc.present ? deletedAtUtc.value : this.deletedAtUtc,
+  );
+  Goal copyWithCompanion(GoalsCompanion data) {
+    return Goal(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      targetDate: data.targetDate.present
+          ? data.targetDate.value
+          : this.targetDate,
+      progressPercent: data.progressPercent.present
+          ? data.progressPercent.value
+          : this.progressPercent,
+      milestonesJson: data.milestonesJson.present
+          ? data.milestonesJson.value
+          : this.milestonesJson,
+      status: data.status.present ? data.status.value : this.status,
+      reminderEnabled: data.reminderEnabled.present
+          ? data.reminderEnabled.value
+          : this.reminderEnabled,
+      createdAtUtc: data.createdAtUtc.present
+          ? data.createdAtUtc.value
+          : this.createdAtUtc,
+      updatedAtUtc: data.updatedAtUtc.present
+          ? data.updatedAtUtc.value
+          : this.updatedAtUtc,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      baseCloudRevision: data.baseCloudRevision.present
+          ? data.baseCloudRevision.value
+          : this.baseCloudRevision,
+      cloudFileId: data.cloudFileId.present
+          ? data.cloudFileId.value
+          : this.cloudFileId,
+      syncState: data.syncState.present ? data.syncState.value : this.syncState,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      deletedAtUtc: data.deletedAtUtc.present
+          ? data.deletedAtUtc.value
+          : this.deletedAtUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Goal(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('startDate: $startDate, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('progressPercent: $progressPercent, ')
+          ..write('milestonesJson: $milestonesJson, ')
+          ..write('status: $status, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc, ')
+          ..write('revision: $revision, ')
+          ..write('baseCloudRevision: $baseCloudRevision, ')
+          ..write('cloudFileId: $cloudFileId, ')
+          ..write('syncState: $syncState, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('deletedAtUtc: $deletedAtUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    description,
+    startDate,
+    targetDate,
+    progressPercent,
+    milestonesJson,
+    status,
+    reminderEnabled,
+    createdAtUtc,
+    updatedAtUtc,
+    revision,
+    baseCloudRevision,
+    cloudFileId,
+    syncState,
+    isDeleted,
+    deletedAtUtc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Goal &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.description == this.description &&
+          other.startDate == this.startDate &&
+          other.targetDate == this.targetDate &&
+          other.progressPercent == this.progressPercent &&
+          other.milestonesJson == this.milestonesJson &&
+          other.status == this.status &&
+          other.reminderEnabled == this.reminderEnabled &&
+          other.createdAtUtc == this.createdAtUtc &&
+          other.updatedAtUtc == this.updatedAtUtc &&
+          other.revision == this.revision &&
+          other.baseCloudRevision == this.baseCloudRevision &&
+          other.cloudFileId == this.cloudFileId &&
+          other.syncState == this.syncState &&
+          other.isDeleted == this.isDeleted &&
+          other.deletedAtUtc == this.deletedAtUtc);
+}
+
+class GoalsCompanion extends UpdateCompanion<Goal> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String?> description;
+  final Value<String> startDate;
+  final Value<String?> targetDate;
+  final Value<int> progressPercent;
+  final Value<String> milestonesJson;
+  final Value<String> status;
+  final Value<bool> reminderEnabled;
+  final Value<DateTime> createdAtUtc;
+  final Value<DateTime> updatedAtUtc;
+  final Value<int> revision;
+  final Value<String?> baseCloudRevision;
+  final Value<String?> cloudFileId;
+  final Value<String> syncState;
+  final Value<bool> isDeleted;
+  final Value<DateTime?> deletedAtUtc;
+  final Value<int> rowid;
+  const GoalsCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.description = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.targetDate = const Value.absent(),
+    this.progressPercent = const Value.absent(),
+    this.milestonesJson = const Value.absent(),
+    this.status = const Value.absent(),
+    this.reminderEnabled = const Value.absent(),
+    this.createdAtUtc = const Value.absent(),
+    this.updatedAtUtc = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.baseCloudRevision = const Value.absent(),
+    this.cloudFileId = const Value.absent(),
+    this.syncState = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.deletedAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GoalsCompanion.insert({
+    required String id,
+    required String title,
+    this.description = const Value.absent(),
+    required String startDate,
+    this.targetDate = const Value.absent(),
+    this.progressPercent = const Value.absent(),
+    this.milestonesJson = const Value.absent(),
+    this.status = const Value.absent(),
+    this.reminderEnabled = const Value.absent(),
+    required DateTime createdAtUtc,
+    required DateTime updatedAtUtc,
+    this.revision = const Value.absent(),
+    this.baseCloudRevision = const Value.absent(),
+    this.cloudFileId = const Value.absent(),
+    this.syncState = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.deletedAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       startDate = Value(startDate),
+       createdAtUtc = Value(createdAtUtc),
+       updatedAtUtc = Value(updatedAtUtc);
+  static Insertable<Goal> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? description,
+    Expression<String>? startDate,
+    Expression<String>? targetDate,
+    Expression<int>? progressPercent,
+    Expression<String>? milestonesJson,
+    Expression<String>? status,
+    Expression<bool>? reminderEnabled,
+    Expression<DateTime>? createdAtUtc,
+    Expression<DateTime>? updatedAtUtc,
+    Expression<int>? revision,
+    Expression<String>? baseCloudRevision,
+    Expression<String>? cloudFileId,
+    Expression<String>? syncState,
+    Expression<bool>? isDeleted,
+    Expression<DateTime>? deletedAtUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (description != null) 'description': description,
+      if (startDate != null) 'start_date': startDate,
+      if (targetDate != null) 'target_date': targetDate,
+      if (progressPercent != null) 'progress_percent': progressPercent,
+      if (milestonesJson != null) 'milestones_json': milestonesJson,
+      if (status != null) 'status': status,
+      if (reminderEnabled != null) 'reminder_enabled': reminderEnabled,
+      if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
+      if (updatedAtUtc != null) 'updated_at_utc': updatedAtUtc,
+      if (revision != null) 'revision': revision,
+      if (baseCloudRevision != null) 'base_cloud_revision': baseCloudRevision,
+      if (cloudFileId != null) 'cloud_file_id': cloudFileId,
+      if (syncState != null) 'sync_state': syncState,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (deletedAtUtc != null) 'deleted_at_utc': deletedAtUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GoalsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String?>? description,
+    Value<String>? startDate,
+    Value<String?>? targetDate,
+    Value<int>? progressPercent,
+    Value<String>? milestonesJson,
+    Value<String>? status,
+    Value<bool>? reminderEnabled,
+    Value<DateTime>? createdAtUtc,
+    Value<DateTime>? updatedAtUtc,
+    Value<int>? revision,
+    Value<String?>? baseCloudRevision,
+    Value<String?>? cloudFileId,
+    Value<String>? syncState,
+    Value<bool>? isDeleted,
+    Value<DateTime?>? deletedAtUtc,
+    Value<int>? rowid,
+  }) {
+    return GoalsCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      startDate: startDate ?? this.startDate,
+      targetDate: targetDate ?? this.targetDate,
+      progressPercent: progressPercent ?? this.progressPercent,
+      milestonesJson: milestonesJson ?? this.milestonesJson,
+      status: status ?? this.status,
+      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+      createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+      updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+      revision: revision ?? this.revision,
+      baseCloudRevision: baseCloudRevision ?? this.baseCloudRevision,
+      cloudFileId: cloudFileId ?? this.cloudFileId,
+      syncState: syncState ?? this.syncState,
+      isDeleted: isDeleted ?? this.isDeleted,
+      deletedAtUtc: deletedAtUtc ?? this.deletedAtUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<String>(startDate.value);
+    }
+    if (targetDate.present) {
+      map['target_date'] = Variable<String>(targetDate.value);
+    }
+    if (progressPercent.present) {
+      map['progress_percent'] = Variable<int>(progressPercent.value);
+    }
+    if (milestonesJson.present) {
+      map['milestones_json'] = Variable<String>(milestonesJson.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (reminderEnabled.present) {
+      map['reminder_enabled'] = Variable<bool>(reminderEnabled.value);
+    }
+    if (createdAtUtc.present) {
+      map['created_at_utc'] = Variable<DateTime>(createdAtUtc.value);
+    }
+    if (updatedAtUtc.present) {
+      map['updated_at_utc'] = Variable<DateTime>(updatedAtUtc.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (baseCloudRevision.present) {
+      map['base_cloud_revision'] = Variable<String>(baseCloudRevision.value);
+    }
+    if (cloudFileId.present) {
+      map['cloud_file_id'] = Variable<String>(cloudFileId.value);
+    }
+    if (syncState.present) {
+      map['sync_state'] = Variable<String>(syncState.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (deletedAtUtc.present) {
+      map['deleted_at_utc'] = Variable<DateTime>(deletedAtUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GoalsCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('startDate: $startDate, ')
+          ..write('targetDate: $targetDate, ')
+          ..write('progressPercent: $progressPercent, ')
+          ..write('milestonesJson: $milestonesJson, ')
+          ..write('status: $status, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc, ')
+          ..write('revision: $revision, ')
+          ..write('baseCloudRevision: $baseCloudRevision, ')
+          ..write('cloudFileId: $cloudFileId, ')
+          ..write('syncState: $syncState, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('deletedAtUtc: $deletedAtUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OccasionsTable extends Occasions
+    with TableInfo<$OccasionsTable, Occasion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OccasionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _occasionDateMeta = const VerificationMeta(
+    'occasionDate',
+  );
+  @override
+  late final GeneratedColumn<String> occasionDate = GeneratedColumn<String>(
+    'occasion_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _occasionTypeMeta = const VerificationMeta(
+    'occasionType',
+  );
+  @override
+  late final GeneratedColumn<String> occasionType = GeneratedColumn<String>(
+    'occasion_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('personal'),
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _recurrenceMeta = const VerificationMeta(
+    'recurrence',
+  );
+  @override
+  late final GeneratedColumn<String> recurrence = GeneratedColumn<String>(
+    'recurrence',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('none'),
+  );
+  static const VerificationMeta _reminderEnabledMeta = const VerificationMeta(
+    'reminderEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> reminderEnabled = GeneratedColumn<bool>(
+    'reminder_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("reminder_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _reminderDaysBeforeMeta =
+      const VerificationMeta('reminderDaysBefore');
+  @override
+  late final GeneratedColumn<int> reminderDaysBefore = GeneratedColumn<int>(
+    'reminder_days_before',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _createdAtUtcMeta = const VerificationMeta(
+    'createdAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAtUtc = GeneratedColumn<DateTime>(
+    'created_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtUtcMeta = const VerificationMeta(
+    'updatedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAtUtc = GeneratedColumn<DateTime>(
+    'updated_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _baseCloudRevisionMeta = const VerificationMeta(
+    'baseCloudRevision',
+  );
+  @override
+  late final GeneratedColumn<String> baseCloudRevision =
+      GeneratedColumn<String>(
+        'base_cloud_revision',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _cloudFileIdMeta = const VerificationMeta(
+    'cloudFileId',
+  );
+  @override
+  late final GeneratedColumn<String> cloudFileId = GeneratedColumn<String>(
+    'cloud_file_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncStateMeta = const VerificationMeta(
+    'syncState',
+  );
+  @override
+  late final GeneratedColumn<String> syncState = GeneratedColumn<String>(
+    'sync_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _isDeletedMeta = const VerificationMeta(
+    'isDeleted',
+  );
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+    'is_deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _deletedAtUtcMeta = const VerificationMeta(
+    'deletedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAtUtc = GeneratedColumn<DateTime>(
+    'deleted_at_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    occasionDate,
+    occasionType,
+    description,
+    recurrence,
+    reminderEnabled,
+    reminderDaysBefore,
+    createdAtUtc,
+    updatedAtUtc,
+    revision,
+    baseCloudRevision,
+    cloudFileId,
+    syncState,
+    isDeleted,
+    deletedAtUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'occasions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Occasion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('occasion_date')) {
+      context.handle(
+        _occasionDateMeta,
+        occasionDate.isAcceptableOrUnknown(
+          data['occasion_date']!,
+          _occasionDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_occasionDateMeta);
+    }
+    if (data.containsKey('occasion_type')) {
+      context.handle(
+        _occasionTypeMeta,
+        occasionType.isAcceptableOrUnknown(
+          data['occasion_type']!,
+          _occasionTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('recurrence')) {
+      context.handle(
+        _recurrenceMeta,
+        recurrence.isAcceptableOrUnknown(data['recurrence']!, _recurrenceMeta),
+      );
+    }
+    if (data.containsKey('reminder_enabled')) {
+      context.handle(
+        _reminderEnabledMeta,
+        reminderEnabled.isAcceptableOrUnknown(
+          data['reminder_enabled']!,
+          _reminderEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_days_before')) {
+      context.handle(
+        _reminderDaysBeforeMeta,
+        reminderDaysBefore.isAcceptableOrUnknown(
+          data['reminder_days_before']!,
+          _reminderDaysBeforeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at_utc')) {
+      context.handle(
+        _createdAtUtcMeta,
+        createdAtUtc.isAcceptableOrUnknown(
+          data['created_at_utc']!,
+          _createdAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtUtcMeta);
+    }
+    if (data.containsKey('updated_at_utc')) {
+      context.handle(
+        _updatedAtUtcMeta,
+        updatedAtUtc.isAcceptableOrUnknown(
+          data['updated_at_utc']!,
+          _updatedAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtUtcMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    }
+    if (data.containsKey('base_cloud_revision')) {
+      context.handle(
+        _baseCloudRevisionMeta,
+        baseCloudRevision.isAcceptableOrUnknown(
+          data['base_cloud_revision']!,
+          _baseCloudRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cloud_file_id')) {
+      context.handle(
+        _cloudFileIdMeta,
+        cloudFileId.isAcceptableOrUnknown(
+          data['cloud_file_id']!,
+          _cloudFileIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sync_state')) {
+      context.handle(
+        _syncStateMeta,
+        syncState.isAcceptableOrUnknown(data['sync_state']!, _syncStateMeta),
+      );
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(
+        _isDeletedMeta,
+        isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta),
+      );
+    }
+    if (data.containsKey('deleted_at_utc')) {
+      context.handle(
+        _deletedAtUtcMeta,
+        deletedAtUtc.isAcceptableOrUnknown(
+          data['deleted_at_utc']!,
+          _deletedAtUtcMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Occasion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Occasion(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      occasionDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}occasion_date'],
+      )!,
+      occasionType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}occasion_type'],
+      )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      recurrence: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recurrence'],
+      )!,
+      reminderEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}reminder_enabled'],
+      )!,
+      reminderDaysBefore: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_days_before'],
+      )!,
+      createdAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at_utc'],
+      )!,
+      updatedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at_utc'],
+      )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
+      baseCloudRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}base_cloud_revision'],
+      ),
+      cloudFileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cloud_file_id'],
+      ),
+      syncState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_state'],
+      )!,
+      isDeleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_deleted'],
+      )!,
+      deletedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at_utc'],
+      ),
+    );
+  }
+
+  @override
+  $OccasionsTable createAlias(String alias) {
+    return $OccasionsTable(attachedDatabase, alias);
+  }
+}
+
+class Occasion extends DataClass implements Insertable<Occasion> {
+  final String id;
+  final String name;
+  final String occasionDate;
+  final String occasionType;
+  final String? description;
+  final String recurrence;
+  final bool reminderEnabled;
+  final int reminderDaysBefore;
+  final DateTime createdAtUtc;
+  final DateTime updatedAtUtc;
+  final int revision;
+  final String? baseCloudRevision;
+  final String? cloudFileId;
+  final String syncState;
+  final bool isDeleted;
+  final DateTime? deletedAtUtc;
+  const Occasion({
+    required this.id,
+    required this.name,
+    required this.occasionDate,
+    required this.occasionType,
+    this.description,
+    required this.recurrence,
+    required this.reminderEnabled,
+    required this.reminderDaysBefore,
+    required this.createdAtUtc,
+    required this.updatedAtUtc,
+    required this.revision,
+    this.baseCloudRevision,
+    this.cloudFileId,
+    required this.syncState,
+    required this.isDeleted,
+    this.deletedAtUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['occasion_date'] = Variable<String>(occasionDate);
+    map['occasion_type'] = Variable<String>(occasionType);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    map['recurrence'] = Variable<String>(recurrence);
+    map['reminder_enabled'] = Variable<bool>(reminderEnabled);
+    map['reminder_days_before'] = Variable<int>(reminderDaysBefore);
+    map['created_at_utc'] = Variable<DateTime>(createdAtUtc);
+    map['updated_at_utc'] = Variable<DateTime>(updatedAtUtc);
+    map['revision'] = Variable<int>(revision);
+    if (!nullToAbsent || baseCloudRevision != null) {
+      map['base_cloud_revision'] = Variable<String>(baseCloudRevision);
+    }
+    if (!nullToAbsent || cloudFileId != null) {
+      map['cloud_file_id'] = Variable<String>(cloudFileId);
+    }
+    map['sync_state'] = Variable<String>(syncState);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    if (!nullToAbsent || deletedAtUtc != null) {
+      map['deleted_at_utc'] = Variable<DateTime>(deletedAtUtc);
+    }
+    return map;
+  }
+
+  OccasionsCompanion toCompanion(bool nullToAbsent) {
+    return OccasionsCompanion(
+      id: Value(id),
+      name: Value(name),
+      occasionDate: Value(occasionDate),
+      occasionType: Value(occasionType),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      recurrence: Value(recurrence),
+      reminderEnabled: Value(reminderEnabled),
+      reminderDaysBefore: Value(reminderDaysBefore),
+      createdAtUtc: Value(createdAtUtc),
+      updatedAtUtc: Value(updatedAtUtc),
+      revision: Value(revision),
+      baseCloudRevision: baseCloudRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(baseCloudRevision),
+      cloudFileId: cloudFileId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cloudFileId),
+      syncState: Value(syncState),
+      isDeleted: Value(isDeleted),
+      deletedAtUtc: deletedAtUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAtUtc),
+    );
+  }
+
+  factory Occasion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Occasion(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      occasionDate: serializer.fromJson<String>(json['occasionDate']),
+      occasionType: serializer.fromJson<String>(json['occasionType']),
+      description: serializer.fromJson<String?>(json['description']),
+      recurrence: serializer.fromJson<String>(json['recurrence']),
+      reminderEnabled: serializer.fromJson<bool>(json['reminderEnabled']),
+      reminderDaysBefore: serializer.fromJson<int>(json['reminderDaysBefore']),
+      createdAtUtc: serializer.fromJson<DateTime>(json['createdAtUtc']),
+      updatedAtUtc: serializer.fromJson<DateTime>(json['updatedAtUtc']),
+      revision: serializer.fromJson<int>(json['revision']),
+      baseCloudRevision: serializer.fromJson<String?>(
+        json['baseCloudRevision'],
+      ),
+      cloudFileId: serializer.fromJson<String?>(json['cloudFileId']),
+      syncState: serializer.fromJson<String>(json['syncState']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      deletedAtUtc: serializer.fromJson<DateTime?>(json['deletedAtUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'occasionDate': serializer.toJson<String>(occasionDate),
+      'occasionType': serializer.toJson<String>(occasionType),
+      'description': serializer.toJson<String?>(description),
+      'recurrence': serializer.toJson<String>(recurrence),
+      'reminderEnabled': serializer.toJson<bool>(reminderEnabled),
+      'reminderDaysBefore': serializer.toJson<int>(reminderDaysBefore),
+      'createdAtUtc': serializer.toJson<DateTime>(createdAtUtc),
+      'updatedAtUtc': serializer.toJson<DateTime>(updatedAtUtc),
+      'revision': serializer.toJson<int>(revision),
+      'baseCloudRevision': serializer.toJson<String?>(baseCloudRevision),
+      'cloudFileId': serializer.toJson<String?>(cloudFileId),
+      'syncState': serializer.toJson<String>(syncState),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'deletedAtUtc': serializer.toJson<DateTime?>(deletedAtUtc),
+    };
+  }
+
+  Occasion copyWith({
+    String? id,
+    String? name,
+    String? occasionDate,
+    String? occasionType,
+    Value<String?> description = const Value.absent(),
+    String? recurrence,
+    bool? reminderEnabled,
+    int? reminderDaysBefore,
+    DateTime? createdAtUtc,
+    DateTime? updatedAtUtc,
+    int? revision,
+    Value<String?> baseCloudRevision = const Value.absent(),
+    Value<String?> cloudFileId = const Value.absent(),
+    String? syncState,
+    bool? isDeleted,
+    Value<DateTime?> deletedAtUtc = const Value.absent(),
+  }) => Occasion(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    occasionDate: occasionDate ?? this.occasionDate,
+    occasionType: occasionType ?? this.occasionType,
+    description: description.present ? description.value : this.description,
+    recurrence: recurrence ?? this.recurrence,
+    reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+    reminderDaysBefore: reminderDaysBefore ?? this.reminderDaysBefore,
+    createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+    updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+    revision: revision ?? this.revision,
+    baseCloudRevision: baseCloudRevision.present
+        ? baseCloudRevision.value
+        : this.baseCloudRevision,
+    cloudFileId: cloudFileId.present ? cloudFileId.value : this.cloudFileId,
+    syncState: syncState ?? this.syncState,
+    isDeleted: isDeleted ?? this.isDeleted,
+    deletedAtUtc: deletedAtUtc.present ? deletedAtUtc.value : this.deletedAtUtc,
+  );
+  Occasion copyWithCompanion(OccasionsCompanion data) {
+    return Occasion(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      occasionDate: data.occasionDate.present
+          ? data.occasionDate.value
+          : this.occasionDate,
+      occasionType: data.occasionType.present
+          ? data.occasionType.value
+          : this.occasionType,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      recurrence: data.recurrence.present
+          ? data.recurrence.value
+          : this.recurrence,
+      reminderEnabled: data.reminderEnabled.present
+          ? data.reminderEnabled.value
+          : this.reminderEnabled,
+      reminderDaysBefore: data.reminderDaysBefore.present
+          ? data.reminderDaysBefore.value
+          : this.reminderDaysBefore,
+      createdAtUtc: data.createdAtUtc.present
+          ? data.createdAtUtc.value
+          : this.createdAtUtc,
+      updatedAtUtc: data.updatedAtUtc.present
+          ? data.updatedAtUtc.value
+          : this.updatedAtUtc,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      baseCloudRevision: data.baseCloudRevision.present
+          ? data.baseCloudRevision.value
+          : this.baseCloudRevision,
+      cloudFileId: data.cloudFileId.present
+          ? data.cloudFileId.value
+          : this.cloudFileId,
+      syncState: data.syncState.present ? data.syncState.value : this.syncState,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      deletedAtUtc: data.deletedAtUtc.present
+          ? data.deletedAtUtc.value
+          : this.deletedAtUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Occasion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('occasionDate: $occasionDate, ')
+          ..write('occasionType: $occasionType, ')
+          ..write('description: $description, ')
+          ..write('recurrence: $recurrence, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('reminderDaysBefore: $reminderDaysBefore, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc, ')
+          ..write('revision: $revision, ')
+          ..write('baseCloudRevision: $baseCloudRevision, ')
+          ..write('cloudFileId: $cloudFileId, ')
+          ..write('syncState: $syncState, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('deletedAtUtc: $deletedAtUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    occasionDate,
+    occasionType,
+    description,
+    recurrence,
+    reminderEnabled,
+    reminderDaysBefore,
+    createdAtUtc,
+    updatedAtUtc,
+    revision,
+    baseCloudRevision,
+    cloudFileId,
+    syncState,
+    isDeleted,
+    deletedAtUtc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Occasion &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.occasionDate == this.occasionDate &&
+          other.occasionType == this.occasionType &&
+          other.description == this.description &&
+          other.recurrence == this.recurrence &&
+          other.reminderEnabled == this.reminderEnabled &&
+          other.reminderDaysBefore == this.reminderDaysBefore &&
+          other.createdAtUtc == this.createdAtUtc &&
+          other.updatedAtUtc == this.updatedAtUtc &&
+          other.revision == this.revision &&
+          other.baseCloudRevision == this.baseCloudRevision &&
+          other.cloudFileId == this.cloudFileId &&
+          other.syncState == this.syncState &&
+          other.isDeleted == this.isDeleted &&
+          other.deletedAtUtc == this.deletedAtUtc);
+}
+
+class OccasionsCompanion extends UpdateCompanion<Occasion> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> occasionDate;
+  final Value<String> occasionType;
+  final Value<String?> description;
+  final Value<String> recurrence;
+  final Value<bool> reminderEnabled;
+  final Value<int> reminderDaysBefore;
+  final Value<DateTime> createdAtUtc;
+  final Value<DateTime> updatedAtUtc;
+  final Value<int> revision;
+  final Value<String?> baseCloudRevision;
+  final Value<String?> cloudFileId;
+  final Value<String> syncState;
+  final Value<bool> isDeleted;
+  final Value<DateTime?> deletedAtUtc;
+  final Value<int> rowid;
+  const OccasionsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.occasionDate = const Value.absent(),
+    this.occasionType = const Value.absent(),
+    this.description = const Value.absent(),
+    this.recurrence = const Value.absent(),
+    this.reminderEnabled = const Value.absent(),
+    this.reminderDaysBefore = const Value.absent(),
+    this.createdAtUtc = const Value.absent(),
+    this.updatedAtUtc = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.baseCloudRevision = const Value.absent(),
+    this.cloudFileId = const Value.absent(),
+    this.syncState = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.deletedAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OccasionsCompanion.insert({
+    required String id,
+    required String name,
+    required String occasionDate,
+    this.occasionType = const Value.absent(),
+    this.description = const Value.absent(),
+    this.recurrence = const Value.absent(),
+    this.reminderEnabled = const Value.absent(),
+    this.reminderDaysBefore = const Value.absent(),
+    required DateTime createdAtUtc,
+    required DateTime updatedAtUtc,
+    this.revision = const Value.absent(),
+    this.baseCloudRevision = const Value.absent(),
+    this.cloudFileId = const Value.absent(),
+    this.syncState = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.deletedAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       occasionDate = Value(occasionDate),
+       createdAtUtc = Value(createdAtUtc),
+       updatedAtUtc = Value(updatedAtUtc);
+  static Insertable<Occasion> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? occasionDate,
+    Expression<String>? occasionType,
+    Expression<String>? description,
+    Expression<String>? recurrence,
+    Expression<bool>? reminderEnabled,
+    Expression<int>? reminderDaysBefore,
+    Expression<DateTime>? createdAtUtc,
+    Expression<DateTime>? updatedAtUtc,
+    Expression<int>? revision,
+    Expression<String>? baseCloudRevision,
+    Expression<String>? cloudFileId,
+    Expression<String>? syncState,
+    Expression<bool>? isDeleted,
+    Expression<DateTime>? deletedAtUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (occasionDate != null) 'occasion_date': occasionDate,
+      if (occasionType != null) 'occasion_type': occasionType,
+      if (description != null) 'description': description,
+      if (recurrence != null) 'recurrence': recurrence,
+      if (reminderEnabled != null) 'reminder_enabled': reminderEnabled,
+      if (reminderDaysBefore != null)
+        'reminder_days_before': reminderDaysBefore,
+      if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
+      if (updatedAtUtc != null) 'updated_at_utc': updatedAtUtc,
+      if (revision != null) 'revision': revision,
+      if (baseCloudRevision != null) 'base_cloud_revision': baseCloudRevision,
+      if (cloudFileId != null) 'cloud_file_id': cloudFileId,
+      if (syncState != null) 'sync_state': syncState,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (deletedAtUtc != null) 'deleted_at_utc': deletedAtUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OccasionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? occasionDate,
+    Value<String>? occasionType,
+    Value<String?>? description,
+    Value<String>? recurrence,
+    Value<bool>? reminderEnabled,
+    Value<int>? reminderDaysBefore,
+    Value<DateTime>? createdAtUtc,
+    Value<DateTime>? updatedAtUtc,
+    Value<int>? revision,
+    Value<String?>? baseCloudRevision,
+    Value<String?>? cloudFileId,
+    Value<String>? syncState,
+    Value<bool>? isDeleted,
+    Value<DateTime?>? deletedAtUtc,
+    Value<int>? rowid,
+  }) {
+    return OccasionsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      occasionDate: occasionDate ?? this.occasionDate,
+      occasionType: occasionType ?? this.occasionType,
+      description: description ?? this.description,
+      recurrence: recurrence ?? this.recurrence,
+      reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+      reminderDaysBefore: reminderDaysBefore ?? this.reminderDaysBefore,
+      createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+      updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+      revision: revision ?? this.revision,
+      baseCloudRevision: baseCloudRevision ?? this.baseCloudRevision,
+      cloudFileId: cloudFileId ?? this.cloudFileId,
+      syncState: syncState ?? this.syncState,
+      isDeleted: isDeleted ?? this.isDeleted,
+      deletedAtUtc: deletedAtUtc ?? this.deletedAtUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (occasionDate.present) {
+      map['occasion_date'] = Variable<String>(occasionDate.value);
+    }
+    if (occasionType.present) {
+      map['occasion_type'] = Variable<String>(occasionType.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (recurrence.present) {
+      map['recurrence'] = Variable<String>(recurrence.value);
+    }
+    if (reminderEnabled.present) {
+      map['reminder_enabled'] = Variable<bool>(reminderEnabled.value);
+    }
+    if (reminderDaysBefore.present) {
+      map['reminder_days_before'] = Variable<int>(reminderDaysBefore.value);
+    }
+    if (createdAtUtc.present) {
+      map['created_at_utc'] = Variable<DateTime>(createdAtUtc.value);
+    }
+    if (updatedAtUtc.present) {
+      map['updated_at_utc'] = Variable<DateTime>(updatedAtUtc.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (baseCloudRevision.present) {
+      map['base_cloud_revision'] = Variable<String>(baseCloudRevision.value);
+    }
+    if (cloudFileId.present) {
+      map['cloud_file_id'] = Variable<String>(cloudFileId.value);
+    }
+    if (syncState.present) {
+      map['sync_state'] = Variable<String>(syncState.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (deletedAtUtc.present) {
+      map['deleted_at_utc'] = Variable<DateTime>(deletedAtUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OccasionsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('occasionDate: $occasionDate, ')
+          ..write('occasionType: $occasionType, ')
+          ..write('description: $description, ')
+          ..write('recurrence: $recurrence, ')
+          ..write('reminderEnabled: $reminderEnabled, ')
+          ..write('reminderDaysBefore: $reminderDaysBefore, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc, ')
+          ..write('revision: $revision, ')
+          ..write('baseCloudRevision: $baseCloudRevision, ')
+          ..write('cloudFileId: $cloudFileId, ')
+          ..write('syncState: $syncState, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('deletedAtUtc: $deletedAtUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$MemoirDatabase extends GeneratedDatabase {
   _$MemoirDatabase(QueryExecutor e) : super(e);
   $MemoirDatabaseManager get managers => $MemoirDatabaseManager(this);
@@ -2878,6 +4922,8 @@ abstract class _$MemoirDatabase extends GeneratedDatabase {
   late final $SyncConflictsTable syncConflicts = $SyncConflictsTable(this);
   late final $SyncQueueItemsTable syncQueueItems = $SyncQueueItemsTable(this);
   late final $PreferencesTable preferences = $PreferencesTable(this);
+  late final $GoalsTable goals = $GoalsTable(this);
+  late final $OccasionsTable occasions = $OccasionsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2888,6 +4934,8 @@ abstract class _$MemoirDatabase extends GeneratedDatabase {
     syncConflicts,
     syncQueueItems,
     preferences,
+    goals,
+    occasions,
   ];
 }
 
@@ -2909,6 +4957,8 @@ typedef $$EntriesTableCreateCompanionBuilder = EntriesCompanion Function({
   Value<bool> isDeleted,
   Value<DateTime?> deletedAtUtc,
   Value<String> attachmentIdsJson,
+  Value<String> linkedGoalIdsJson,
+  Value<String> linkedOccasionIdsJson,
   Value<int> rowid,
 });
 typedef $$EntriesTableUpdateCompanionBuilder = EntriesCompanion Function({
@@ -2929,6 +4979,8 @@ typedef $$EntriesTableUpdateCompanionBuilder = EntriesCompanion Function({
   Value<bool> isDeleted,
   Value<DateTime?> deletedAtUtc,
   Value<String> attachmentIdsJson,
+  Value<String> linkedGoalIdsJson,
+  Value<String> linkedOccasionIdsJson,
   Value<int> rowid,
 });
 
@@ -3023,6 +5075,16 @@ class $$EntriesTableFilterComposer
 
   ColumnFilters<String> get attachmentIdsJson => $composableBuilder(
     column: $table.attachmentIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get linkedGoalIdsJson => $composableBuilder(
+    column: $table.linkedGoalIdsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get linkedOccasionIdsJson => $composableBuilder(
+    column: $table.linkedOccasionIdsJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3120,6 +5182,16 @@ class $$EntriesTableOrderingComposer
     column: $table.attachmentIdsJson,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get linkedGoalIdsJson => $composableBuilder(
+    column: $table.linkedGoalIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get linkedOccasionIdsJson => $composableBuilder(
+    column: $table.linkedOccasionIdsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$EntriesTableAnnotationComposer
@@ -3197,6 +5269,16 @@ class $$EntriesTableAnnotationComposer
     column: $table.attachmentIdsJson,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get linkedGoalIdsJson => $composableBuilder(
+    column: $table.linkedGoalIdsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get linkedOccasionIdsJson => $composableBuilder(
+    column: $table.linkedOccasionIdsJson,
+    builder: (column) => column,
+  );
 }
 
 class $$EntriesTableTableManager
@@ -3244,6 +5326,8 @@ class $$EntriesTableTableManager
                 Value<bool> isDeleted = const Value.absent(),
                 Value<DateTime?> deletedAtUtc = const Value.absent(),
                 Value<String> attachmentIdsJson = const Value.absent(),
+                Value<String> linkedGoalIdsJson = const Value.absent(),
+                Value<String> linkedOccasionIdsJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EntriesCompanion(
                 id: id,
@@ -3263,6 +5347,8 @@ class $$EntriesTableTableManager
                 isDeleted: isDeleted,
                 deletedAtUtc: deletedAtUtc,
                 attachmentIdsJson: attachmentIdsJson,
+                linkedGoalIdsJson: linkedGoalIdsJson,
+                linkedOccasionIdsJson: linkedOccasionIdsJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3284,6 +5370,8 @@ class $$EntriesTableTableManager
                 Value<bool> isDeleted = const Value.absent(),
                 Value<DateTime?> deletedAtUtc = const Value.absent(),
                 Value<String> attachmentIdsJson = const Value.absent(),
+                Value<String> linkedGoalIdsJson = const Value.absent(),
+                Value<String> linkedOccasionIdsJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => EntriesCompanion.insert(
                 id: id,
@@ -3303,6 +5391,8 @@ class $$EntriesTableTableManager
                 isDeleted: isDeleted,
                 deletedAtUtc: deletedAtUtc,
                 attachmentIdsJson: attachmentIdsJson,
+                linkedGoalIdsJson: linkedGoalIdsJson,
+                linkedOccasionIdsJson: linkedOccasionIdsJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4345,6 +6435,890 @@ typedef $$PreferencesTableProcessedTableManager =
       Preference,
       PrefetchHooks Function()
     >;
+typedef $$GoalsTableCreateCompanionBuilder = GoalsCompanion Function({
+  required String id,
+  required String title,
+  Value<String?> description,
+  required String startDate,
+  Value<String?> targetDate,
+  Value<int> progressPercent,
+  Value<String> milestonesJson,
+  Value<String> status,
+  Value<bool> reminderEnabled,
+  required DateTime createdAtUtc,
+  required DateTime updatedAtUtc,
+  Value<int> revision,
+  Value<String?> baseCloudRevision,
+  Value<String?> cloudFileId,
+  Value<String> syncState,
+  Value<bool> isDeleted,
+  Value<DateTime?> deletedAtUtc,
+  Value<int> rowid,
+});
+typedef $$GoalsTableUpdateCompanionBuilder = GoalsCompanion Function({
+  Value<String> id,
+  Value<String> title,
+  Value<String?> description,
+  Value<String> startDate,
+  Value<String?> targetDate,
+  Value<int> progressPercent,
+  Value<String> milestonesJson,
+  Value<String> status,
+  Value<bool> reminderEnabled,
+  Value<DateTime> createdAtUtc,
+  Value<DateTime> updatedAtUtc,
+  Value<int> revision,
+  Value<String?> baseCloudRevision,
+  Value<String?> cloudFileId,
+  Value<String> syncState,
+  Value<bool> isDeleted,
+  Value<DateTime?> deletedAtUtc,
+  Value<int> rowid,
+});
+
+class $$GoalsTableFilterComposer
+    extends Composer<_$MemoirDatabase, $GoalsTable> {
+  $$GoalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get progressPercent => $composableBuilder(
+    column: $table.progressPercent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get milestonesJson => $composableBuilder(
+    column: $table.milestonesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get baseCloudRevision => $composableBuilder(
+    column: $table.baseCloudRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cloudFileId => $composableBuilder(
+    column: $table.cloudFileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncState => $composableBuilder(
+    column: $table.syncState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GoalsTableOrderingComposer
+    extends Composer<_$MemoirDatabase, $GoalsTable> {
+  $$GoalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get progressPercent => $composableBuilder(
+    column: $table.progressPercent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get milestonesJson => $composableBuilder(
+    column: $table.milestonesJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get baseCloudRevision => $composableBuilder(
+    column: $table.baseCloudRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cloudFileId => $composableBuilder(
+    column: $table.cloudFileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncState => $composableBuilder(
+    column: $table.syncState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GoalsTableAnnotationComposer
+    extends Composer<_$MemoirDatabase, $GoalsTable> {
+  $$GoalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<String> get targetDate => $composableBuilder(
+    column: $table.targetDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get progressPercent => $composableBuilder(
+    column: $table.progressPercent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get milestonesJson => $composableBuilder(
+    column: $table.milestonesJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<String> get baseCloudRevision => $composableBuilder(
+    column: $table.baseCloudRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cloudFileId => $composableBuilder(
+    column: $table.cloudFileId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get syncState =>
+      $composableBuilder(column: $table.syncState, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => column,
+  );
+}
+
+class $$GoalsTableTableManager
+    extends
+        RootTableManager<
+          _$MemoirDatabase,
+          $GoalsTable,
+          Goal,
+          $$GoalsTableFilterComposer,
+          $$GoalsTableOrderingComposer,
+          $$GoalsTableAnnotationComposer,
+          $$GoalsTableCreateCompanionBuilder,
+          $$GoalsTableUpdateCompanionBuilder,
+          (Goal, BaseReferences<_$MemoirDatabase, $GoalsTable, Goal>),
+          Goal,
+          PrefetchHooks Function()
+        > {
+  $$GoalsTableTableManager(_$MemoirDatabase db, $GoalsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GoalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GoalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GoalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String> startDate = const Value.absent(),
+                Value<String?> targetDate = const Value.absent(),
+                Value<int> progressPercent = const Value.absent(),
+                Value<String> milestonesJson = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<bool> reminderEnabled = const Value.absent(),
+                Value<DateTime> createdAtUtc = const Value.absent(),
+                Value<DateTime> updatedAtUtc = const Value.absent(),
+                Value<int> revision = const Value.absent(),
+                Value<String?> baseCloudRevision = const Value.absent(),
+                Value<String?> cloudFileId = const Value.absent(),
+                Value<String> syncState = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<DateTime?> deletedAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GoalsCompanion(
+                id: id,
+                title: title,
+                description: description,
+                startDate: startDate,
+                targetDate: targetDate,
+                progressPercent: progressPercent,
+                milestonesJson: milestonesJson,
+                status: status,
+                reminderEnabled: reminderEnabled,
+                createdAtUtc: createdAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                revision: revision,
+                baseCloudRevision: baseCloudRevision,
+                cloudFileId: cloudFileId,
+                syncState: syncState,
+                isDeleted: isDeleted,
+                deletedAtUtc: deletedAtUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                Value<String?> description = const Value.absent(),
+                required String startDate,
+                Value<String?> targetDate = const Value.absent(),
+                Value<int> progressPercent = const Value.absent(),
+                Value<String> milestonesJson = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<bool> reminderEnabled = const Value.absent(),
+                required DateTime createdAtUtc,
+                required DateTime updatedAtUtc,
+                Value<int> revision = const Value.absent(),
+                Value<String?> baseCloudRevision = const Value.absent(),
+                Value<String?> cloudFileId = const Value.absent(),
+                Value<String> syncState = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<DateTime?> deletedAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GoalsCompanion.insert(
+                id: id,
+                title: title,
+                description: description,
+                startDate: startDate,
+                targetDate: targetDate,
+                progressPercent: progressPercent,
+                milestonesJson: milestonesJson,
+                status: status,
+                reminderEnabled: reminderEnabled,
+                createdAtUtc: createdAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                revision: revision,
+                baseCloudRevision: baseCloudRevision,
+                cloudFileId: cloudFileId,
+                syncState: syncState,
+                isDeleted: isDeleted,
+                deletedAtUtc: deletedAtUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GoalsTable, Goal>(table),
+                  BaseReferences<_$MemoirDatabase, $GoalsTable, Goal>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GoalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MemoirDatabase,
+      $GoalsTable,
+      Goal,
+      $$GoalsTableFilterComposer,
+      $$GoalsTableOrderingComposer,
+      $$GoalsTableAnnotationComposer,
+      $$GoalsTableCreateCompanionBuilder,
+      $$GoalsTableUpdateCompanionBuilder,
+      (Goal, BaseReferences<_$MemoirDatabase, $GoalsTable, Goal>),
+      Goal,
+      PrefetchHooks Function()
+    >;
+typedef $$OccasionsTableCreateCompanionBuilder = OccasionsCompanion Function({
+  required String id,
+  required String name,
+  required String occasionDate,
+  Value<String> occasionType,
+  Value<String?> description,
+  Value<String> recurrence,
+  Value<bool> reminderEnabled,
+  Value<int> reminderDaysBefore,
+  required DateTime createdAtUtc,
+  required DateTime updatedAtUtc,
+  Value<int> revision,
+  Value<String?> baseCloudRevision,
+  Value<String?> cloudFileId,
+  Value<String> syncState,
+  Value<bool> isDeleted,
+  Value<DateTime?> deletedAtUtc,
+  Value<int> rowid,
+});
+typedef $$OccasionsTableUpdateCompanionBuilder = OccasionsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> occasionDate,
+  Value<String> occasionType,
+  Value<String?> description,
+  Value<String> recurrence,
+  Value<bool> reminderEnabled,
+  Value<int> reminderDaysBefore,
+  Value<DateTime> createdAtUtc,
+  Value<DateTime> updatedAtUtc,
+  Value<int> revision,
+  Value<String?> baseCloudRevision,
+  Value<String?> cloudFileId,
+  Value<String> syncState,
+  Value<bool> isDeleted,
+  Value<DateTime?> deletedAtUtc,
+  Value<int> rowid,
+});
+
+class $$OccasionsTableFilterComposer
+    extends Composer<_$MemoirDatabase, $OccasionsTable> {
+  $$OccasionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get occasionDate => $composableBuilder(
+    column: $table.occasionDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get occasionType => $composableBuilder(
+    column: $table.occasionType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recurrence => $composableBuilder(
+    column: $table.recurrence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderDaysBefore => $composableBuilder(
+    column: $table.reminderDaysBefore,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get baseCloudRevision => $composableBuilder(
+    column: $table.baseCloudRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cloudFileId => $composableBuilder(
+    column: $table.cloudFileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncState => $composableBuilder(
+    column: $table.syncState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OccasionsTableOrderingComposer
+    extends Composer<_$MemoirDatabase, $OccasionsTable> {
+  $$OccasionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get occasionDate => $composableBuilder(
+    column: $table.occasionDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get occasionType => $composableBuilder(
+    column: $table.occasionType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get recurrence => $composableBuilder(
+    column: $table.recurrence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderDaysBefore => $composableBuilder(
+    column: $table.reminderDaysBefore,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get baseCloudRevision => $composableBuilder(
+    column: $table.baseCloudRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cloudFileId => $composableBuilder(
+    column: $table.cloudFileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncState => $composableBuilder(
+    column: $table.syncState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OccasionsTableAnnotationComposer
+    extends Composer<_$MemoirDatabase, $OccasionsTable> {
+  $$OccasionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get occasionDate => $composableBuilder(
+    column: $table.occasionDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get occasionType => $composableBuilder(
+    column: $table.occasionType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get recurrence => $composableBuilder(
+    column: $table.recurrence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get reminderEnabled => $composableBuilder(
+    column: $table.reminderEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderDaysBefore => $composableBuilder(
+    column: $table.reminderDaysBefore,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<String> get baseCloudRevision => $composableBuilder(
+    column: $table.baseCloudRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cloudFileId => $composableBuilder(
+    column: $table.cloudFileId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get syncState =>
+      $composableBuilder(column: $table.syncState, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => column,
+  );
+}
+
+class $$OccasionsTableTableManager
+    extends
+        RootTableManager<
+          _$MemoirDatabase,
+          $OccasionsTable,
+          Occasion,
+          $$OccasionsTableFilterComposer,
+          $$OccasionsTableOrderingComposer,
+          $$OccasionsTableAnnotationComposer,
+          $$OccasionsTableCreateCompanionBuilder,
+          $$OccasionsTableUpdateCompanionBuilder,
+          (
+            Occasion,
+            BaseReferences<_$MemoirDatabase, $OccasionsTable, Occasion>,
+          ),
+          Occasion,
+          PrefetchHooks Function()
+        > {
+  $$OccasionsTableTableManager(_$MemoirDatabase db, $OccasionsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OccasionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OccasionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$OccasionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> occasionDate = const Value.absent(),
+                Value<String> occasionType = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String> recurrence = const Value.absent(),
+                Value<bool> reminderEnabled = const Value.absent(),
+                Value<int> reminderDaysBefore = const Value.absent(),
+                Value<DateTime> createdAtUtc = const Value.absent(),
+                Value<DateTime> updatedAtUtc = const Value.absent(),
+                Value<int> revision = const Value.absent(),
+                Value<String?> baseCloudRevision = const Value.absent(),
+                Value<String?> cloudFileId = const Value.absent(),
+                Value<String> syncState = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<DateTime?> deletedAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OccasionsCompanion(
+                id: id,
+                name: name,
+                occasionDate: occasionDate,
+                occasionType: occasionType,
+                description: description,
+                recurrence: recurrence,
+                reminderEnabled: reminderEnabled,
+                reminderDaysBefore: reminderDaysBefore,
+                createdAtUtc: createdAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                revision: revision,
+                baseCloudRevision: baseCloudRevision,
+                cloudFileId: cloudFileId,
+                syncState: syncState,
+                isDeleted: isDeleted,
+                deletedAtUtc: deletedAtUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String occasionDate,
+                Value<String> occasionType = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<String> recurrence = const Value.absent(),
+                Value<bool> reminderEnabled = const Value.absent(),
+                Value<int> reminderDaysBefore = const Value.absent(),
+                required DateTime createdAtUtc,
+                required DateTime updatedAtUtc,
+                Value<int> revision = const Value.absent(),
+                Value<String?> baseCloudRevision = const Value.absent(),
+                Value<String?> cloudFileId = const Value.absent(),
+                Value<String> syncState = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<DateTime?> deletedAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OccasionsCompanion.insert(
+                id: id,
+                name: name,
+                occasionDate: occasionDate,
+                occasionType: occasionType,
+                description: description,
+                recurrence: recurrence,
+                reminderEnabled: reminderEnabled,
+                reminderDaysBefore: reminderDaysBefore,
+                createdAtUtc: createdAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                revision: revision,
+                baseCloudRevision: baseCloudRevision,
+                cloudFileId: cloudFileId,
+                syncState: syncState,
+                isDeleted: isDeleted,
+                deletedAtUtc: deletedAtUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OccasionsTable, Occasion>(table),
+                  BaseReferences<_$MemoirDatabase, $OccasionsTable, Occasion>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OccasionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MemoirDatabase,
+      $OccasionsTable,
+      Occasion,
+      $$OccasionsTableFilterComposer,
+      $$OccasionsTableOrderingComposer,
+      $$OccasionsTableAnnotationComposer,
+      $$OccasionsTableCreateCompanionBuilder,
+      $$OccasionsTableUpdateCompanionBuilder,
+      (Occasion, BaseReferences<_$MemoirDatabase, $OccasionsTable, Occasion>),
+      Occasion,
+      PrefetchHooks Function()
+    >;
 
 class $MemoirDatabaseManager {
   final _$MemoirDatabase _db;
@@ -4359,4 +7333,8 @@ class $MemoirDatabaseManager {
       $$SyncQueueItemsTableTableManager(_db, _db.syncQueueItems);
   $$PreferencesTableTableManager get preferences =>
       $$PreferencesTableTableManager(_db, _db.preferences);
+  $$GoalsTableTableManager get goals =>
+      $$GoalsTableTableManager(_db, _db.goals);
+  $$OccasionsTableTableManager get occasions =>
+      $$OccasionsTableTableManager(_db, _db.occasions);
 }

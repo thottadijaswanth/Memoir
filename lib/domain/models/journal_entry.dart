@@ -2,6 +2,33 @@ import 'dart:convert';
 
 enum EntrySyncState { pending, synced, conflict, failed }
 
+/// Optional editorial category tags assignable to any diary entry.
+abstract final class EntryCategories {
+  static const String occasions = 'Occasions';
+  static const String goals = 'Goals';
+  static const String experiences = 'Experiences';
+  static const String reflections = 'Reflections';
+
+  static const List<String> all = [
+    occasions,
+    goals,
+    experiences,
+    reflections,
+  ];
+}
+
+enum EntryFilter {
+  all('All'),
+  diary('Diary'),
+  occasions('Occasions'),
+  goals('Goals'),
+  experiences('Experiences'),
+  reflections('Reflections');
+
+  const EntryFilter(this.label);
+  final String label;
+}
+
 enum JournalMood {
   calm('Calm'),
   grateful('Grateful'),
@@ -23,7 +50,8 @@ enum JournalMood {
 }
 
 /// Core diary entry model supporting multiple entries per date, rich-text Quill Delta,
-/// optional tags/mood/template, revision tracking, and soft-deletion tombstones.
+/// optional tags/mood/template, optional goal/occasion record links, revision tracking,
+/// and soft-deletion tombstones.
 class JournalEntry {
   const JournalEntry({
     required this.id,
@@ -36,6 +64,8 @@ class JournalEntry {
     this.tags = const [],
     this.mood,
     this.templateId,
+    this.linkedGoalIds = const [],
+    this.linkedOccasionIds = const [],
     this.revision = 1,
     this.baseCloudRevision,
     this.cloudFileId,
@@ -61,6 +91,8 @@ class JournalEntry {
   final List<String> tags;
   final JournalMood? mood;
   final String? templateId;
+  final List<String> linkedGoalIds;
+  final List<String> linkedOccasionIds;
   final int revision;
   final String? baseCloudRevision;
   final String? cloudFileId;
@@ -68,6 +100,25 @@ class JournalEntry {
   final bool isDeleted;
   final DateTime? deletedAtUtc;
   final List<String> attachmentIds;
+
+  bool hasTag(String category) {
+    final target = category.toLowerCase();
+    return tags.any((t) => t.trim().toLowerCase() == target);
+  }
+
+  bool get hasStructuredCategory =>
+      EntryCategories.all.any((category) => hasTag(category));
+
+  bool matchesFilter(EntryFilter filter) {
+    return switch (filter) {
+      EntryFilter.all => true,
+      EntryFilter.diary => !hasStructuredCategory || hasTag('Diary'),
+      EntryFilter.occasions => hasTag(EntryCategories.occasions),
+      EntryFilter.goals => hasTag(EntryCategories.goals),
+      EntryFilter.experiences => hasTag(EntryCategories.experiences),
+      EntryFilter.reflections => hasTag(EntryCategories.reflections),
+    };
+  }
 
   String get displayTitle {
     final t = title?.trim();
@@ -108,6 +159,8 @@ class JournalEntry {
     bool clearMood = false,
     String? templateId,
     bool clearTemplateId = false,
+    List<String>? linkedGoalIds,
+    List<String>? linkedOccasionIds,
     int? revision,
     String? baseCloudRevision,
     bool clearBaseCloudRevision = false,
@@ -129,6 +182,8 @@ class JournalEntry {
       tags: tags ?? this.tags,
       mood: clearMood ? null : (mood ?? this.mood),
       templateId: clearTemplateId ? null : (templateId ?? this.templateId),
+      linkedGoalIds: linkedGoalIds ?? this.linkedGoalIds,
+      linkedOccasionIds: linkedOccasionIds ?? this.linkedOccasionIds,
       revision: revision ?? this.revision,
       baseCloudRevision: clearBaseCloudRevision
           ? null
@@ -154,6 +209,8 @@ class JournalEntry {
     'tags': tags,
     'mood': mood?.name,
     'templateId': templateId,
+    'linkedGoalIds': linkedGoalIds,
+    'linkedOccasionIds': linkedOccasionIds,
     'revision': revision,
     'baseCloudRevision': baseCloudRevision,
     'isDeleted': isDeleted,
@@ -180,6 +237,13 @@ class JournalEntry {
           .toList(),
       mood: JournalMood.fromName(json['mood'] as String?),
       templateId: json['templateId'] as String?,
+      linkedGoalIds: (json['linkedGoalIds'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      linkedOccasionIds:
+          (json['linkedOccasionIds'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString())
+              .toList(),
       revision: (json['revision'] as int?) ?? 1,
       baseCloudRevision: cloudRevision ?? (json['baseCloudRevision'] as String?),
       cloudFileId: cloudFileId,

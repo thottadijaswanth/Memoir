@@ -6,13 +6,18 @@ import 'package:memoir/core/theme/memoir_colors.dart';
 import 'package:memoir/core/theme/memoir_spacing.dart';
 import 'package:memoir/core/theme/memoir_typography.dart';
 import 'package:memoir/core/utils/date_formats.dart';
+import 'package:memoir/core/widgets/editorial_components.dart';
 import 'package:memoir/core/widgets/memoir_divider.dart';
 import 'package:memoir/core/widgets/memoir_status_pill.dart';
+import 'package:memoir/domain/models/goal_item.dart';
 import 'package:memoir/domain/models/journal_entry.dart';
+import 'package:memoir/domain/models/occasion_item.dart';
+import 'package:memoir/features/goals/goals_screen.dart';
+import 'package:memoir/features/occasions/occasions_screen.dart';
 import 'package:memoir/sync/drive/sync_engine.dart';
 
-/// Minimal, calm journal home screen with dynamic greeting, today's status,
-/// optional On This Day memories, and recent reflections.
+/// Restrained editorial home screen featuring greeting, Memory of the Day,
+/// upcoming occasions, goal progress, and recent entries.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({
     super.key,
@@ -21,6 +26,7 @@ class HomeScreen extends ConsumerWidget {
     required this.onOpenCalendar,
     required this.onOpenSyncSettings,
     required this.onOpenSearch,
+    this.onOpenEntries,
   });
 
   final void Function({String? entryDate, bool useTemplate}) onWriteNew;
@@ -28,6 +34,7 @@ class HomeScreen extends ConsumerWidget {
   final VoidCallback onOpenCalendar;
   final VoidCallback onOpenSyncSettings;
   final VoidCallback onOpenSearch;
+  final VoidCallback? onOpenEntries;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,12 +42,15 @@ class HomeScreen extends ConsumerWidget {
     final now = DateTime.now();
     final todayKey = MemoirDateFormats.toDayKey(now);
     final entriesAsync = ref.watch(activeEntriesProvider);
+    final goals = ref.watch(activeGoalsProvider).value ?? const <GoalItem>[];
+    final occasions =
+        ref.watch(activeOccasionsProvider).value ?? const <OccasionItem>[];
     final settings = ref.watch(appSettingsProvider);
     final syncState = ref.watch(syncControllerProvider);
 
     final entries = entriesAsync.value ?? const <JournalEntry>[];
     final todayEntries = entries.where((e) => e.entryDate == todayKey).toList();
-    final recentEntries = entries.take(6).toList();
+    final recentEntries = entries.take(5).toList();
     final onThisDay = settings.showOnThisDay
         ? entries
             .where((e) {
@@ -52,59 +62,65 @@ class HomeScreen extends ConsumerWidget {
             .toList()
         : const <JournalEntry>[];
 
+    final upcomingOccasions = occasions
+        .where((o) => o.nextOccurrenceOnOrAfter(now) != null)
+        .toList()
+      ..sort(
+        (a, b) => a
+            .nextOccurrenceOnOrAfter(now)!
+            .compareTo(b.nextOccurrenceOnOrAfter(now)!),
+      );
+
+    final activeGoals = goals
+        .where((g) => g.status != GoalStatus.completed)
+        .take(3)
+        .toList();
+
     return Align(
       alignment: Alignment.topCenter,
       child: SingleChildScrollView(
         padding: EdgeInsets.symmetric(
           horizontal: MemoirLayout.isMobile(context) ? 22 : 40,
-          vertical: MemoirLayout.isMobile(context) ? 24 : 44,
+          vertical: MemoirLayout.isMobile(context) ? 24 : 40,
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: MemoirLayout.maxHomeWidth),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top greeting & subtle sync status
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: Text(
-                      MemoirDateFormats.timeOfDayGreeting(now),
-                      style: MemoirTypography.serif(
-                        color: colors.primaryText,
-                        size: 30,
-                        weight: 500,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          MemoirDateFormats.fullEditorialDate(now)
+                              .toUpperCase(),
+                          style: MemoirTypography.eyebrow(
+                            color: colors.bronze,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          MemoirDateFormats.timeOfDayGreeting(now),
+                          style: MemoirTypography.serif(
+                            color: colors.primaryText,
+                            size: 31,
+                            weight: 500,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   _SyncIndicator(
                     syncState: syncState,
                     onTap: onOpenSyncSettings,
                   ),
-                  if (MemoirLayout.isMobile(context)) ...[
-                    const SizedBox(width: 4),
-                    IconButton(
-                      tooltip: 'Search journal',
-                      onPressed: onOpenSearch,
-                      icon: Icon(
-                        LucideIcons300.search,
-                        size: 19,
-                        color: colors.secondaryText,
-                      ),
-                    ),
-                  ],
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                MemoirDateFormats.fullEditorialDate(now),
-                style: MemoirTypography.sans(
-                  color: colors.secondaryText,
-                  size: 14.5,
-                ),
-              ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 18),
               Text(
                 todayEntries.isEmpty
                     ? 'Take a quiet moment for yourself.'
@@ -116,7 +132,7 @@ class HomeScreen extends ConsumerWidget {
                   fontStyle: FontStyle.italic,
                 ),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               Wrap(
                 spacing: 12,
                 runSpacing: 10,
@@ -158,35 +174,188 @@ class HomeScreen extends ConsumerWidget {
               ),
 
               if (onThisDay.isNotEmpty) ...[
-                const SizedBox(height: 44),
-                Text(
-                  'On this day',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12,
-                    weight: 600,
-                    letterSpacing: 0.7,
-                  ),
+                const SizedBox(height: 36),
+                const EditorialSectionHeader(
+                  title: 'On this day · Memory of the day',
                 ),
                 const SizedBox(height: 12),
                 ...onThisDay.map(
-                  (entry) => _EntryPreviewRow(
-                    entry: entry,
-                    showYear: true,
-                    onTap: () => onOpenEntry(entry),
+                  (entry) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: EditorialCard(
+                      onTap: () => onOpenEntry(entry),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${now.year - MemoirDateFormats.fromDayKey(entry.entryDate).year} year${now.year - MemoirDateFormats.fromDayKey(entry.entryDate).year == 1 ? '' : 's'} ago · ${MemoirDateFormats.monthDayYear(MemoirDateFormats.fromDayKey(entry.entryDate))}',
+                            style: MemoirTypography.sans(
+                              color: colors.accent,
+                              size: 11.5,
+                              weight: 600,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            entry.displayTitle,
+                            style: MemoirTypography.serif(
+                              color: colors.primaryText,
+                              size: 18,
+                              weight: 500,
+                            ),
+                          ),
+                          if (entry.previewText.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              entry.previewText,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: MemoirTypography.sans(
+                                color: colors.secondaryText,
+                                size: 13.5,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
 
-              const SizedBox(height: 44),
-              Text(
-                'Recent reflections',
-                style: MemoirTypography.sans(
-                  color: colors.mutedText,
-                  size: 12,
-                  weight: 600,
-                  letterSpacing: 0.7,
-                ),
+              if (upcomingOccasions.isNotEmpty || activeGoals.isNotEmpty) ...[
+                const SizedBox(height: 34),
+                if (upcomingOccasions.isNotEmpty) ...[
+                  EditorialSectionHeader(
+                    title: 'Upcoming Occasions',
+                    actionLabel: 'Manage',
+                    onAction: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const OccasionsScreen(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ...upcomingOccasions.take(3).map((occ) {
+                    final next = occ.nextOccurrenceOnOrAfter(now)!;
+                    final reminderActive =
+                        settings.occasionRemindersEnabled &&
+                        occ.isReminderActiveToday(now);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: EditorialCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                OccasionsScreen(initialOccasionId: occ.id),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              reminderActive
+                                  ? LucideIcons300.bell
+                                  : LucideIcons300.sparkles,
+                              size: 15,
+                              color: colors.bronze,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                occ.name,
+                                style: MemoirTypography.serif(
+                                  color: colors.primaryText,
+                                  size: 16,
+                                  weight: 500,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              MemoirDateFormats.relativeFutureDays(next, now),
+                              style: MemoirTypography.sans(
+                                color: colors.bronze,
+                                size: 12,
+                                weight: 600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+                if (activeGoals.isNotEmpty) ...[
+                  const SizedBox(height: 22),
+                  EditorialSectionHeader(
+                    title: 'Active Goals',
+                    actionLabel: 'Manage',
+                    onAction: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const GoalsScreen(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ...activeGoals.map(
+                    (goal) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: EditorialCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => GoalsScreen(initialGoalId: goal.id),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    goal.title,
+                                    style: MemoirTypography.sans(
+                                      color: colors.primaryText,
+                                      size: 14,
+                                      weight: 600,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${goal.effectiveProgress}%',
+                                  style: MemoirTypography.sans(
+                                    color: colors.secondaryText,
+                                    size: 12,
+                                    weight: 600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            EditorialProgressBar(
+                              percent: goal.effectiveProgress,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+
+              const SizedBox(height: 36),
+              EditorialSectionHeader(
+                title: 'Recent Reflections',
+                actionLabel: onOpenEntries != null ? 'View all' : null,
+                onAction: onOpenEntries,
               ),
               const SizedBox(height: 10),
               if (recentEntries.isEmpty)
@@ -281,20 +450,16 @@ class _EntryPreviewRow extends StatelessWidget {
   const _EntryPreviewRow({
     required this.entry,
     required this.onTap,
-    this.showYear = false,
   });
 
   final JournalEntry entry;
   final VoidCallback onTap;
-  final bool showYear;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.memoirColors;
     final date = MemoirDateFormats.fromDayKey(entry.entryDate);
-    final dateLabel = showYear
-        ? MemoirDateFormats.monthDayYear(date)
-        : MemoirDateFormats.monthDay(date);
+    final dateLabel = MemoirDateFormats.monthDay(date);
 
     return Column(
       children: [

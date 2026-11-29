@@ -5,6 +5,8 @@ class AppSettings {
     this.useSerifBody = true,
     this.showOnThisDay = true,
     this.showMoodSelector = true,
+    this.occasionRemindersEnabled = true,
+    this.goalRemindersEnabled = true,
     this.connectedGoogleEmail,
     this.lastSyncedAtUtc,
     this.lastSyncError,
@@ -14,6 +16,8 @@ class AppSettings {
   final bool useSerifBody;
   final bool showOnThisDay;
   final bool showMoodSelector;
+  final bool occasionRemindersEnabled;
+  final bool goalRemindersEnabled;
   final String? connectedGoogleEmail;
   final DateTime? lastSyncedAtUtc;
   final String? lastSyncError;
@@ -23,6 +27,8 @@ class AppSettings {
     bool? useSerifBody,
     bool? showOnThisDay,
     bool? showMoodSelector,
+    bool? occasionRemindersEnabled,
+    bool? goalRemindersEnabled,
     String? connectedGoogleEmail,
     bool clearConnectedGoogleEmail = false,
     DateTime? lastSyncedAtUtc,
@@ -34,6 +40,10 @@ class AppSettings {
       useSerifBody: useSerifBody ?? this.useSerifBody,
       showOnThisDay: showOnThisDay ?? this.showOnThisDay,
       showMoodSelector: showMoodSelector ?? this.showMoodSelector,
+      occasionRemindersEnabled:
+          occasionRemindersEnabled ?? this.occasionRemindersEnabled,
+      goalRemindersEnabled:
+          goalRemindersEnabled ?? this.goalRemindersEnabled,
       connectedGoogleEmail: clearConnectedGoogleEmail
           ? null
           : (connectedGoogleEmail ?? this.connectedGoogleEmail),

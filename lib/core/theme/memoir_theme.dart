@@ -3,7 +3,7 @@ import 'package:memoir/core/theme/memoir_colors.dart';
 import 'package:memoir/core/theme/memoir_spacing.dart';
 import 'package:memoir/core/theme/memoir_typography.dart';
 
-/// Builds deliberate dark and light ThemeData instances for MEMOIR.
+/// Builds deliberate dark and light Editorial ThemeData instances for MEMOIR 2.0.
 abstract final class MemoirTheme {
   static ThemeData dark() => _build(MemoirColors.dark, Brightness.dark);
 
@@ -14,15 +14,15 @@ abstract final class MemoirTheme {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: colors.accent,
-      onPrimary: colors.isDark ? const Color(0xFF171918) : Colors.white,
-      secondary: colors.secondaryText,
-      onSecondary: colors.background,
+      onPrimary: colors.onAccent,
+      secondary: colors.bronze,
+      onSecondary: colors.onAccent,
       error: colors.error,
       onError: Colors.white,
       surface: colors.surface,
       onSurface: colors.primaryText,
       outline: colors.divider,
-      outlineVariant: colors.divider.withValues(alpha: 0.6),
+      outlineVariant: colors.cardBorder,
     );
 
     return ThemeData(
@@ -56,7 +56,7 @@ abstract final class MemoirTheme {
       ),
       dividerTheme: DividerThemeData(
         color: colors.divider,
-        thickness: 1,
+        thickness: 0.9,
         space: 1,
       ),
       iconTheme: IconThemeData(
@@ -68,27 +68,27 @@ abstract final class MemoirTheme {
         fillColor: colors.surface,
         hintStyle: MemoirTypography.sans(
           color: colors.mutedText,
-          size: 14.5,
+          size: 14,
         ),
         labelStyle: MemoirTypography.sans(
           color: colors.secondaryText,
           size: 13.5,
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
+          horizontal: 15,
+          vertical: 13,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
-          borderSide: BorderSide(color: colors.divider),
+          borderSide: BorderSide(color: colors.cardBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
-          borderSide: BorderSide(color: colors.divider),
+          borderSide: BorderSide(color: colors.cardBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
-          borderSide: BorderSide(color: colors.accent, width: 1.2),
+          borderSide: BorderSide(color: colors.accent, width: 1.25),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
@@ -96,37 +96,38 @@ abstract final class MemoirTheme {
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
-          borderSide: BorderSide(color: colors.error, width: 1.2),
+          borderSide: BorderSide(color: colors.error, width: 1.25),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: colors.accent,
-          foregroundColor: colors.isDark ? const Color(0xFF171918) : Colors.white,
+          foregroundColor: colors.onAccent,
           elevation: 0,
           shadowColor: Colors.transparent,
-          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
           ),
           textStyle: MemoirTypography.sans(
-            color: colors.isDark ? const Color(0xFF171918) : Colors.white,
-            size: 14,
+            color: colors.onAccent,
+            size: 13.5,
             weight: 600,
+            letterSpacing: 0.15,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.primaryText,
-          side: BorderSide(color: colors.divider),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+          side: BorderSide(color: colors.cardBorder),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
           ),
           textStyle: MemoirTypography.sans(
             color: colors.primaryText,
-            size: 14,
+            size: 13.5,
             weight: 500,
           ),
         ),
@@ -134,7 +135,7 @@ abstract final class MemoirTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: colors.secondaryText,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
           ),
@@ -145,22 +146,55 @@ abstract final class MemoirTheme {
           ),
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return colors.accent;
+            }
+            return colors.secondaryText;
+          }),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return colors.accentSubtle;
+            }
+            return colors.surface;
+          }),
+          side: WidgetStateProperty.all(BorderSide(color: colors.cardBorder)),
+          shape: WidgetStateProperty.all(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
+            ),
+          ),
+        ),
+      ),
       dialogTheme: DialogThemeData(
         backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(MemoirLayout.radiusLg),
-          side: BorderSide(color: colors.divider),
+          side: BorderSide(color: colors.cardBorder),
         ),
         titleTextStyle: MemoirTypography.serif(
           color: colors.primaryText,
-          size: 20,
+          size: 21,
           weight: 500,
         ),
         contentTextStyle: MemoirTypography.sans(
           color: colors.secondaryText,
           size: 14,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(MemoirLayout.radiusLg),
+          ),
+          side: BorderSide(color: colors.cardBorder),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -173,14 +207,14 @@ abstract final class MemoirTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
-          side: BorderSide(color: colors.divider),
+          side: BorderSide(color: colors.cardBorder),
         ),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
           color: colors.elevatedSurface,
           borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
-          border: Border.all(color: colors.divider),
+          border: Border.all(color: colors.cardBorder),
         ),
         textStyle: MemoirTypography.sans(
           color: colors.primaryText,

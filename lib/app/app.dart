@@ -173,6 +173,8 @@ class _UnlockedJournalHostState extends State<_UnlockedJournalHost> {
                 setState(() => _currentTab = MemoirNavTab.settings),
             onOpenSearch: () =>
                 setState(() => _currentTab = MemoirNavTab.search),
+            onOpenEntries: () =>
+                setState(() => _currentTab = MemoirNavTab.entries),
           ),
           TimelineScreen(
             onOpenEntry: (entry) => _openWriter(entry: entry),

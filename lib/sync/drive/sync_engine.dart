@@ -2,9 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:memoir/data/repositories/attachment_repository.dart';
+import 'package:memoir/data/repositories/goal_repository.dart';
 import 'package:memoir/data/repositories/journal_repository.dart';
+import 'package:memoir/data/repositories/occasion_repository.dart';
 import 'package:memoir/domain/models/attachment.dart';
+import 'package:memoir/domain/models/goal_item.dart';
 import 'package:memoir/domain/models/journal_entry.dart';
+import 'package:memoir/domain/models/occasion_item.dart';
 import 'package:memoir/security/crypto/crypto_engine.dart';
 import 'package:memoir/security/crypto/key_envelope.dart';
 import 'package:memoir/sync/drive/drive_client.dart';
@@ -54,11 +58,15 @@ class SyncEngine {
     required this._journalRepo,
     required this._attachmentRepo,
     required this._crypto,
+    this._goalRepo,
+    this._occasionRepo,
   });
 
   final JournalRepository _journalRepo;
   final AttachmentRepository _attachmentRepo;
   final CryptoEngine _crypto;
+  final GoalRepository? _goalRepo;
+  final OccasionRepository? _occasionRepo;
 
   static const String envelopeFileName = 'memoir_vault_envelope_v1.json';
 
@@ -219,6 +227,60 @@ class SyncEngine {
             await _journalRepo.removeSyncQueueItem(item.id);
             uploaded++;
           }
+        } else if (item.entityType == 'goal' && _goalRepo != null) {
+          final goal = await _goalRepo.getGoalById(item.entityId);
+          if (goal == null) {
+            await _journalRepo.removeSyncQueueItem(item.id);
+            continue;
+          }
+          final savedRemote = await _uploadEncryptedEntity(
+            driveClient: driveClient,
+            byName: byName,
+            opaqueName: 'goal_${goal.id}.enc',
+            existingFileId: goal.cloudFileId,
+            aadContext: 'memoir:goal:${goal.id}',
+            data: goal.toSyncJson(),
+            appProperties: {
+              'memoirType': 'goal',
+              'memoirId': goal.id,
+              'memoirRev': goal.revision.toString(),
+            },
+            session: session,
+          );
+          await _goalRepo.markGoalSynced(
+            goalId: goal.id,
+            cloudFileId: savedRemote.fileId,
+            cloudRevision: savedRemote.revision,
+          );
+          await _journalRepo.removeSyncQueueItem(item.id);
+          uploaded++;
+        } else if (item.entityType == 'occasion' && _occasionRepo != null) {
+          final occasion = await _occasionRepo.getOccasionById(item.entityId);
+          if (occasion == null) {
+            await _journalRepo.removeSyncQueueItem(item.id);
+            continue;
+          }
+          final savedRemote = await _uploadEncryptedEntity(
+            driveClient: driveClient,
+            byName: byName,
+            opaqueName: 'occasion_${occasion.id}.enc',
+            existingFileId: occasion.cloudFileId,
+            aadContext: 'memoir:occasion:${occasion.id}',
+            data: occasion.toSyncJson(),
+            appProperties: {
+              'memoirType': 'occasion',
+              'memoirId': occasion.id,
+              'memoirRev': occasion.revision.toString(),
+            },
+            session: session,
+          );
+          await _occasionRepo.markOccasionSynced(
+            occasionId: occasion.id,
+            cloudFileId: savedRemote.fileId,
+            cloudRevision: savedRemote.revision,
+          );
+          await _journalRepo.removeSyncQueueItem(item.id);
+          uploaded++;
         }
       } catch (e) {
         await _journalRepo.recordSyncQueueFailure(
@@ -228,6 +290,10 @@ class SyncEngine {
         );
         if (item.entityType == 'entry') {
           await _journalRepo.markEntrySyncFailed(item.entityId);
+        } else if (item.entityType == 'goal') {
+          await _goalRepo?.markGoalSyncFailed(item.entityId);
+        } else if (item.entityType == 'occasion') {
+          await _occasionRepo?.markOccasionSyncFailed(item.entityId);
         }
       }
     }
@@ -309,10 +375,129 @@ class SyncEngine {
       downloaded++;
     }
 
+    // 5. Pull updated or missing encrypted goals.
+    if (_goalRepo != null) {
+      for (final descriptor in byName.values) {
+        if (!descriptor.name.startsWith('goal_') ||
+            !descriptor.name.endsWith('.enc')) {
+          continue;
+        }
+        final goalId = descriptor.name.substring(
+          'goal_'.length,
+          descriptor.name.length - '.enc'.length,
+        );
+        final local = await _goalRepo.getGoalById(goalId);
+        if (local != null &&
+            local.baseCloudRevision == descriptor.revision &&
+            local.syncState == EntrySyncState.synced) {
+          continue;
+        }
+        final json = await _downloadAndDecryptEntity(
+          driveClient: driveClient,
+          descriptor: descriptor,
+          aadContext: 'memoir:goal:$goalId',
+          session: session,
+        );
+        final remoteGoal = GoalItem.fromSyncJson(
+          json,
+          cloudFileId: descriptor.fileId,
+          cloudRevision: descriptor.revision,
+          syncState: EntrySyncState.synced,
+        );
+        if (local == null ||
+            remoteGoal.updatedAtUtc.isAfter(local.updatedAtUtc) ||
+            (local.syncState != EntrySyncState.pending &&
+                local.baseCloudRevision != descriptor.revision)) {
+          await _goalRepo.applySyncedRemoteGoal(remoteGoal);
+          downloaded++;
+        }
+      }
+    }
+
+    // 6. Pull updated or missing encrypted occasions.
+    if (_occasionRepo != null) {
+      for (final descriptor in byName.values) {
+        if (!descriptor.name.startsWith('occasion_') ||
+            !descriptor.name.endsWith('.enc')) {
+          continue;
+        }
+        final occasionId = descriptor.name.substring(
+          'occasion_'.length,
+          descriptor.name.length - '.enc'.length,
+        );
+        final local = await _occasionRepo.getOccasionById(occasionId);
+        if (local != null &&
+            local.baseCloudRevision == descriptor.revision &&
+            local.syncState == EntrySyncState.synced) {
+          continue;
+        }
+        final json = await _downloadAndDecryptEntity(
+          driveClient: driveClient,
+          descriptor: descriptor,
+          aadContext: 'memoir:occasion:$occasionId',
+          session: session,
+        );
+        final remoteOccasion = OccasionItem.fromSyncJson(
+          json,
+          cloudFileId: descriptor.fileId,
+          cloudRevision: descriptor.revision,
+          syncState: EntrySyncState.synced,
+        );
+        if (local == null ||
+            remoteOccasion.updatedAtUtc.isAfter(local.updatedAtUtc) ||
+            (local.syncState != EntrySyncState.pending &&
+                local.baseCloudRevision != descriptor.revision)) {
+          await _occasionRepo.applySyncedRemoteOccasion(remoteOccasion);
+          downloaded++;
+        }
+      }
+    }
+
     return SyncRunReport(
       uploadedCount: uploaded,
       downloadedCount: downloaded,
       conflictCount: conflicts,
+    );
+  }
+
+  Future<CloudRecordDescriptor> _uploadEncryptedEntity({
+    required DriveCloudClient driveClient,
+    required Map<String, CloudRecordDescriptor> byName,
+    required String opaqueName,
+    required String? existingFileId,
+    required String aadContext,
+    required Map<String, dynamic> data,
+    required Map<String, String> appProperties,
+    required VaultSession session,
+  }) async {
+    final existingRemote = byName[opaqueName];
+    final encryptedPayload = await _crypto.encryptJson(
+      data: data,
+      key: session.masterKey,
+      aadContext: aadContext,
+    );
+    final savedRemote = await driveClient.upsertTextFile(
+      existingFileId: existingRemote?.fileId ?? existingFileId,
+      opaqueFileName: opaqueName,
+      content: encryptedPayload.toJsonString(),
+      appProperties: appProperties,
+    );
+    byName[opaqueName] = savedRemote;
+    return savedRemote;
+  }
+
+  Future<Map<String, dynamic>> _downloadAndDecryptEntity({
+    required DriveCloudClient driveClient,
+    required CloudRecordDescriptor descriptor,
+    required String aadContext,
+    required VaultSession session,
+  }) async {
+    final raw = await driveClient.downloadTextFile(descriptor.fileId);
+    final payload = EncryptedPayload.fromJsonString(raw);
+    return _crypto.decryptJson(
+      payload: payload,
+      key: session.masterKey,
+      aadContext: aadContext,
     );
   }
 

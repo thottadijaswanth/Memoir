@@ -26,6 +26,10 @@ class Entries extends Table {
   DateTimeColumn get deletedAtUtc => dateTime().nullable()();
   TextColumn get attachmentIdsJson =>
       text().withDefault(const Constant('[]'))();
+  TextColumn get linkedGoalIdsJson =>
+      text().withDefault(const Constant('[]'))();
+  TextColumn get linkedOccasionIdsJson =>
+      text().withDefault(const Constant('[]'))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -83,8 +87,67 @@ class Preferences extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+class Goals extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  TextColumn get description => text().nullable()();
+  TextColumn get startDate => text()(); // yyyy-MM-dd
+  TextColumn get targetDate => text().nullable()(); // yyyy-MM-dd
+  IntColumn get progressPercent => integer().withDefault(const Constant(0))();
+  TextColumn get milestonesJson =>
+      text().withDefault(const Constant('[]'))();
+  TextColumn get status =>
+      text().withDefault(const Constant('notStarted'))();
+  BoolColumn get reminderEnabled =>
+      boolean().withDefault(const Constant(false))();
+  DateTimeColumn get createdAtUtc => dateTime()();
+  DateTimeColumn get updatedAtUtc => dateTime()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+  TextColumn get baseCloudRevision => text().nullable()();
+  TextColumn get cloudFileId => text().nullable()();
+  TextColumn get syncState => text().withDefault(const Constant('pending'))();
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get deletedAtUtc => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+class Occasions extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get occasionDate => text()(); // yyyy-MM-dd
+  TextColumn get occasionType =>
+      text().withDefault(const Constant('personal'))();
+  TextColumn get description => text().nullable()();
+  TextColumn get recurrence => text().withDefault(const Constant('none'))();
+  BoolColumn get reminderEnabled =>
+      boolean().withDefault(const Constant(false))();
+  IntColumn get reminderDaysBefore =>
+      integer().withDefault(const Constant(1))();
+  DateTimeColumn get createdAtUtc => dateTime()();
+  DateTimeColumn get updatedAtUtc => dateTime()();
+  IntColumn get revision => integer().withDefault(const Constant(1))();
+  TextColumn get baseCloudRevision => text().nullable()();
+  TextColumn get cloudFileId => text().nullable()();
+  TextColumn get syncState => text().withDefault(const Constant('pending'))();
+  BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get deletedAtUtc => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
-  tables: [Entries, Attachments, SyncConflicts, SyncQueueItems, Preferences],
+  tables: [
+    Entries,
+    Attachments,
+    SyncConflicts,
+    SyncQueueItems,
+    Preferences,
+    Goals,
+    Occasions,
+  ],
 )
 class MemoirDatabase extends _$MemoirDatabase {
   MemoirDatabase._(super.e);
@@ -132,7 +195,7 @@ class MemoirDatabase extends _$MemoirDatabase {
       MemoirDatabase._(executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -147,9 +210,26 @@ class MemoirDatabase extends _$MemoirDatabase {
       await customStatement(
         'CREATE INDEX IF NOT EXISTS idx_attachments_entry ON attachments(entry_id);',
       );
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_goals_updated ON goals(updated_at_utc DESC);',
+      );
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_occasions_date ON occasions(occasion_date);',
+      );
     },
     onUpgrade: (m, from, to) async {
-      // Safe incremental migrations will be placed here for future versions.
+      if (from < 2) {
+        await m.addColumn(entries, entries.linkedGoalIdsJson);
+        await m.addColumn(entries, entries.linkedOccasionIdsJson);
+        await m.createTable(goals);
+        await m.createTable(occasions);
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_goals_updated ON goals(updated_at_utc DESC);',
+        );
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_occasions_date ON occasions(occasion_date);',
+        );
+      }
     },
   );
 }

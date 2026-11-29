@@ -2,9 +2,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:memoir/data/repositories/attachment_repository.dart';
+import 'package:memoir/data/repositories/goal_repository.dart';
 import 'package:memoir/data/repositories/journal_repository.dart';
+import 'package:memoir/data/repositories/occasion_repository.dart';
 import 'package:memoir/domain/models/attachment.dart';
+import 'package:memoir/domain/models/goal_item.dart';
 import 'package:memoir/domain/models/journal_entry.dart';
+import 'package:memoir/domain/models/occasion_item.dart';
 import 'package:memoir/security/crypto/crypto_engine.dart';
 import 'package:memoir/security/crypto/key_envelope.dart';
 
@@ -21,34 +25,42 @@ class BackupRestoreSummary {
     required this.importedEntries,
     required this.skippedEntries,
     required this.importedAttachments,
+    this.importedGoals = 0,
+    this.importedOccasions = 0,
   });
 
   final int importedEntries;
   final int skippedEntries;
   final int importedAttachments;
+  final int importedGoals;
+  final int importedOccasions;
 }
 
 /// Exports and restores authenticated, AES-256-GCM encrypted `.memoirbackup` archives.
 ///
-/// Format v1:
+/// Format v1/v2:
 /// - `format`: `"memoir-encrypted-backup"`
-/// - `version`: `1`
+/// - `version`: `2` (v1 archives remain fully supported)
 /// - `exportedAtUtc`: ISO-8601 UTC timestamp
 /// - `keyEnvelope`: `KeyEnvelope` JSON (only wrapped keys, salts, KDF params — zero plaintext keys)
-/// - `encryptedArchive`: AES-256-GCM encrypted JSON bundle of all entries and encrypted attachments
+/// - `encryptedArchive`: AES-256-GCM encrypted JSON bundle of entries, attachments, goals, and occasions
 class BackupService {
   BackupService({
     required this._journalRepo,
     required this._attachmentRepo,
     required this._crypto,
+    this._goalRepo,
+    this._occasionRepo,
   });
 
   final JournalRepository _journalRepo;
   final AttachmentRepository _attachmentRepo;
   final CryptoEngine _crypto;
+  final GoalRepository? _goalRepo;
+  final OccasionRepository? _occasionRepo;
 
   static const String backupFormatTag = 'memoir-encrypted-backup';
-  static const int currentBackupVersion = 1;
+  static const int currentBackupVersion = 2;
   static const String _aad = 'memoir:backup:archive:v1';
 
   /// Creates an encrypted backup document containing zero plaintext diary data.
@@ -70,9 +82,18 @@ class BackupService {
       });
     }
 
+    final goals = _goalRepo != null
+        ? await _goalRepo.getAllGoals(includeDeleted: true)
+        : const <GoalItem>[];
+    final occasions = _occasionRepo != null
+        ? await _occasionRepo.getAllOccasions(includeDeleted: true)
+        : const <OccasionItem>[];
+
     final bundle = {
       'entries': entries.map((e) => e.toSyncJson()).toList(),
       'attachments': serializedAttachments,
+      'goals': goals.map((g) => g.toSyncJson()).toList(),
+      'occasions': occasions.map((o) => o.toSyncJson()).toList(),
     };
 
     final encryptedArchive = await _crypto.encryptJson(
@@ -186,10 +207,40 @@ class BackupService {
       importedAttachments++;
     }
 
+    var importedGoals = 0;
+    if (_goalRepo != null) {
+      final rawGoals = (bundle['goals'] as List<dynamic>? ?? const []);
+      for (final item in rawGoals.whereType<Map<String, dynamic>>()) {
+        final goal = GoalItem.fromSyncJson(
+          item,
+          syncState: EntrySyncState.pending,
+        );
+        if (await _goalRepo.importBackupGoal(goal)) {
+          importedGoals++;
+        }
+      }
+    }
+
+    var importedOccasions = 0;
+    if (_occasionRepo != null) {
+      final rawOccasions = (bundle['occasions'] as List<dynamic>? ?? const []);
+      for (final item in rawOccasions.whereType<Map<String, dynamic>>()) {
+        final occasion = OccasionItem.fromSyncJson(
+          item,
+          syncState: EntrySyncState.pending,
+        );
+        if (await _occasionRepo.importBackupOccasion(occasion)) {
+          importedOccasions++;
+        }
+      }
+    }
+
     return BackupRestoreSummary(
       importedEntries: importedEntries,
       skippedEntries: skippedEntries,
       importedAttachments: importedAttachments,
+      importedGoals: importedGoals,
+      importedOccasions: importedOccasions,
     );
   }
 }

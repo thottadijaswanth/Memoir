@@ -121,9 +121,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Restored ${summary.importedEntries} entries '
-              '(${summary.skippedEntries} newer kept, '
-              '${summary.importedAttachments} attachments).',
+              'Restored ${summary.importedEntries} entries, '
+              '${summary.importedGoals} goals, and '
+              '${summary.importedOccasions} occasions.',
             ),
           ),
         );
@@ -198,7 +198,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const _SectionHeader('Appearance'),
               _SettingTile(
                 title: 'Theme',
-                subtitle: 'Dark charcoal, warm paper light, or system',
                 trailing: SegmentedButton<ThemeMode>(
                   segments: const [
                     ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
@@ -216,8 +215,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const MemoirDivider(opacity: 0.45),
               _SettingTile(
-                title: 'Journal font size',
-                subtitle: '${settings.journalFontSize.round()} pt',
+                title: 'Journal font size (${settings.journalFontSize.round()} pt)',
                 trailing: SizedBox(
                   width: 150,
                   child: Slider(
@@ -236,13 +234,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Serif writing typeface (Lora)'),
-                subtitle: Text(
-                  'Book-like typography in the journal editor',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12.5,
-                  ),
-                ),
                 value: settings.useSerifBody,
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
@@ -251,13 +242,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Show "On this day"'),
-                subtitle: Text(
-                  'Surface past reflections from this calendar date',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12.5,
-                  ),
-                ),
                 value: settings.showOnThisDay,
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
@@ -266,17 +250,30 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Optional mood selector'),
-                subtitle: Text(
-                  'Restrained mood tag on the writing screen',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12.5,
-                  ),
-                ),
                 value: settings.showMoodSelector,
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
                     .update((s) => s.copyWith(showMoodSelector: v)),
+              ),
+
+              const SizedBox(height: 30),
+              // REMINDERS
+              const _SectionHeader('Reminders'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Occasion reminders'),
+                value: settings.occasionRemindersEnabled,
+                onChanged: (v) => ref
+                    .read(appSettingsProvider.notifier)
+                    .update((s) => s.copyWith(occasionRemindersEnabled: v)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Goal target reminders'),
+                value: settings.goalRemindersEnabled,
+                onChanged: (v) => ref
+                    .read(appSettingsProvider.notifier)
+                    .update((s) => s.copyWith(goalRemindersEnabled: v)),
               ),
 
               const SizedBox(height: 30),
@@ -286,13 +283,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(LucideIcons300.keyRound, size: 19),
                 title: const Text('Change password'),
-                subtitle: Text(
-                  'Re-protects your master encryption key via Argon2id',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12.5,
-                  ),
-                ),
                 trailing: const Icon(LucideIcons300.chevronRight, size: 17),
                 onTap: () async {
                   final changed = await showDialog<bool>(
@@ -309,7 +299,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const MemoirDivider(opacity: 0.45),
               _SettingTile(
                 title: 'Auto-lock',
-                subtitle: 'Lock vault automatically when idle or backgrounded',
                 trailing: DropdownButton<int>(
                   value: vault.autoLockMinutes,
                   underline: const SizedBox.shrink(),
@@ -336,15 +325,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     Platform.isWindows
                         ? 'Windows Hello unlock'
                         : 'Biometric unlock',
-                  ),
-                  subtitle: Text(
-                    Platform.isWindows
-                        ? 'Authorizes releasing a DPAPI-protected master key wrapper'
-                        : 'Hardware-gated via Android Keystore (biometrics & device lock)',
-                    style: MemoirTypography.sans(
-                      color: colors.mutedText,
-                      size: 12.5,
-                    ),
                   ),
                   value: vault.biometricEnabled,
                   onChanged: (enable) async {
@@ -379,13 +359,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(LucideIcons300.cloud, size: 19),
                   title: const Text('Connect Google Drive'),
-                  subtitle: Text(
-                    'Store encrypted entries in your personal Drive App Data folder',
-                    style: MemoirTypography.sans(
-                      color: colors.mutedText,
-                      size: 12.5,
-                    ),
-                  ),
                   trailing: _busyConnect
                       ? const SizedBox(
                           width: 18,
@@ -403,7 +376,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   leading: const Icon(LucideIcons300.cloud, size: 19),
                   title: Text(syncState.connectedEmail!),
                   subtitle: Text(
-                    'Status: ${_syncStatusText(syncState)} · Last synced: ${MemoirDateFormats.relativeSyncTime(syncState.lastSyncedAtUtc)}',
+                    '${_syncStatusText(syncState)} · ${MemoirDateFormats.relativeSyncTime(syncState.lastSyncedAtUtc)}',
                     style: MemoirTypography.sans(
                       color: colors.mutedText,
                       size: 12.5,
@@ -451,13 +424,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       color: colors.warning,
                     ),
                     title: const Text('Existing Drive vault detected'),
-                    subtitle: Text(
-                      'Unlock your Google Drive vault to migrate local entries and sync across devices',
-                      style: MemoirTypography.sans(
-                        color: colors.mutedText,
-                        size: 12.5,
-                      ),
-                    ),
                     trailing: ElevatedButton(
                       onPressed: () {
                         showDialog<void>(
@@ -502,13 +468,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(LucideIcons300.download, size: 19),
                 title: const Text('Export encrypted backup'),
-                subtitle: Text(
-                  'Creates an AES-256-GCM encrypted .memoirbackup file',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12.5,
-                  ),
-                ),
                 trailing: _busyBackup
                     ? const SizedBox(
                         width: 18,
@@ -525,13 +484,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(LucideIcons300.upload, size: 19),
                 title: const Text('Restore encrypted backup'),
-                subtitle: Text(
-                  'Validates archive integrity and merges without losing newer entries',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12.5,
-                  ),
-                ),
                 trailing: OutlinedButton(
                   onPressed: _busyBackup ? null : _restoreBackup,
                   child: const Text('Restore'),
@@ -541,30 +493,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 30),
               // ABOUT
               const _SectionHeader('About MEMOIR'),
-              ListTile(
+              const ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(LucideIcons300.shieldCheck, size: 19),
-                title: const Text('MEMOIR v1.0.0'),
-                subtitle: Text(
-                  'Zero-knowledge local SQLCipher/SQLite3MC database · Argon2id · AES-256-GCM · Drive App Data Folder',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12.5,
-                    height: 1.5,
-                  ),
-                ),
+                leading: Icon(LucideIcons300.shieldCheck, size: 19),
+                title: Text('MEMOIR v2.0.0'),
               ),
               const MemoirDivider(opacity: 0.45),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Privacy Policy'),
-                subtitle: Text(
-                  'Read how MEMOIR encrypts and protects your data',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12.5,
-                  ),
-                ),
                 trailing: const Icon(LucideIcons300.chevronRight, size: 17),
                 onTap: () => launchUrl(
                   Uri.parse(
@@ -577,13 +514,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Open-source repository & license'),
-                subtitle: Text(
-                  'MIT License · Privacy-first, zero analytics, zero ads',
-                  style: MemoirTypography.sans(
-                    color: colors.mutedText,
-                    size: 12.5,
-                  ),
-                ),
                 trailing: const Icon(LucideIcons300.chevronRight, size: 17),
                 onTap: () => launchUrl(
                   Uri.parse('https://github.com/thottadijaswanth/Memoir'),
@@ -833,12 +763,10 @@ class _SectionHeader extends StatelessWidget {
 class _SettingTile extends StatelessWidget {
   const _SettingTile({
     required this.title,
-    required this.subtitle,
     required this.trailing,
   });
 
   final String title;
-  final String subtitle;
   final Widget trailing;
 
   @override
@@ -846,33 +774,21 @@ class _SettingTile extends StatelessWidget {
     final colors = context.memoirColors;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 12,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: MemoirTypography.sans(
-                  color: colors.primaryText,
-                  size: 14.5,
-                  weight: 500,
-                ),
+          Expanded(
+            child: Text(
+              title,
+              style: MemoirTypography.sans(
+                color: colors.primaryText,
+                size: 14.5,
+                weight: 500,
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: MemoirTypography.sans(
-                  color: colors.mutedText,
-                  size: 12.5,
-                ),
-              ),
-            ],
+            ),
           ),
+          const SizedBox(width: 12),
           trailing,
         ],
       ),

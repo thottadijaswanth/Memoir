@@ -8,10 +8,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:memoir/data/database/memoir_database.dart' hide SyncConflict;
 import 'package:memoir/data/repositories/attachment_repository.dart';
+import 'package:memoir/data/repositories/goal_repository.dart';
 import 'package:memoir/data/repositories/journal_repository.dart';
+import 'package:memoir/data/repositories/occasion_repository.dart';
 import 'package:memoir/data/repositories/settings_repository.dart';
 import 'package:memoir/domain/models/app_settings.dart';
+import 'package:memoir/domain/models/goal_item.dart';
 import 'package:memoir/domain/models/journal_entry.dart';
+import 'package:memoir/domain/models/occasion_item.dart';
 import 'package:memoir/domain/models/sync_conflict.dart';
 import 'package:memoir/security/crypto/crypto_engine.dart';
 import 'package:memoir/security/crypto/key_envelope.dart';
@@ -57,6 +61,18 @@ final settingsRepositoryProvider = Provider<SettingsRepository?>((ref) {
   return SettingsRepository(db);
 });
 
+final goalRepositoryProvider = Provider<GoalRepository?>((ref) {
+  final db = ref.watch(databaseProvider);
+  if (db == null) return null;
+  return GoalRepository(db);
+});
+
+final occasionRepositoryProvider = Provider<OccasionRepository?>((ref) {
+  final db = ref.watch(databaseProvider);
+  if (db == null) return null;
+  return OccasionRepository(db);
+});
+
 final backupServiceProvider = Provider<BackupService?>((ref) {
   final journalRepo = ref.watch(journalRepositoryProvider);
   final attRepo = ref.watch(attachmentRepositoryProvider);
@@ -65,6 +81,8 @@ final backupServiceProvider = Provider<BackupService?>((ref) {
     journalRepo: journalRepo,
     attachmentRepo: attRepo,
     crypto: ref.watch(cryptoEngineProvider),
+    goalRepo: ref.watch(goalRepositoryProvider),
+    occasionRepo: ref.watch(occasionRepositoryProvider),
   );
 });
 
@@ -80,6 +98,8 @@ final syncEngineProvider = Provider<SyncEngine?>((ref) {
     journalRepo: journalRepo,
     attachmentRepo: attRepo,
     crypto: ref.watch(cryptoEngineProvider),
+    goalRepo: ref.watch(goalRepositoryProvider),
+    occasionRepo: ref.watch(occasionRepositoryProvider),
   );
 });
 
@@ -87,6 +107,18 @@ final activeEntriesProvider = StreamProvider<List<JournalEntry>>((ref) {
   final repo = ref.watch(journalRepositoryProvider);
   if (repo == null) return const Stream.empty();
   return repo.watchActiveEntries();
+});
+
+final activeGoalsProvider = StreamProvider<List<GoalItem>>((ref) {
+  final repo = ref.watch(goalRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchActiveGoals();
+});
+
+final activeOccasionsProvider = StreamProvider<List<OccasionItem>>((ref) {
+  final repo = ref.watch(occasionRepositoryProvider);
+  if (repo == null) return const Stream.empty();
+  return repo.watchActiveOccasions();
 });
 
 final deletedEntriesProvider = StreamProvider<List<JournalEntry>>((ref) {

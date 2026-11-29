@@ -9,13 +9,19 @@ import 'package:memoir/core/theme/memoir_colors.dart';
 import 'package:memoir/core/theme/memoir_spacing.dart';
 import 'package:memoir/core/theme/memoir_typography.dart';
 import 'package:memoir/core/utils/date_formats.dart';
+import 'package:memoir/core/widgets/editorial_components.dart';
 import 'package:memoir/core/widgets/memoir_divider.dart';
+import 'package:memoir/domain/models/goal_item.dart';
 import 'package:memoir/domain/models/journal_entry.dart';
+import 'package:memoir/domain/models/occasion_item.dart';
 import 'package:memoir/domain/models/sync_conflict.dart';
+import 'package:memoir/features/goals/goals_screen.dart';
 import 'package:memoir/features/journal/conflict_dialog.dart';
+import 'package:memoir/features/occasions/occasions_screen.dart';
 import 'package:memoir/security/lock/vault_controller.dart';
 
-/// Chronological journal archive with adaptive Windows split-view reading pane.
+/// Chronological journal Entries view with integrated search, editorial category
+/// filters, quick access to Goals & Occasions, and desktop split-view reader.
 class TimelineScreen extends ConsumerStatefulWidget {
   const TimelineScreen({
     super.key,
@@ -33,8 +39,56 @@ class TimelineScreen extends ConsumerStatefulWidget {
 }
 
 class _TimelineScreenState extends ConsumerState<TimelineScreen> {
-  String? _selectedTag;
+  EntryFilter _selectedFilter = EntryFilter.all;
+  String? _selectedCustomTag;
   String? _selectedEntryId;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<JournalEntry> _filterAndSort(
+    List<JournalEntry> allEntries,
+    Map<String, String> goalNames,
+    Map<String, String> occasionNames,
+  ) {
+    final q = _searchQuery.trim().toLowerCase();
+    final result = allEntries.where((entry) {
+      if (!entry.matchesFilter(_selectedFilter)) return false;
+      if (_selectedCustomTag != null &&
+          !entry.tags.any(
+            (t) => t.toLowerCase() == _selectedCustomTag!.toLowerCase(),
+          )) {
+        return false;
+      }
+      if (q.isEmpty) return true;
+      final titleMatch = (entry.title ?? '').toLowerCase().contains(q);
+      final bodyMatch = entry.plainText.toLowerCase().contains(q);
+      final tagMatch = entry.tags.any((t) => t.toLowerCase().contains(q));
+      final goalMatch = entry.linkedGoalIds.any(
+        (id) => (goalNames[id] ?? '').toLowerCase().contains(q),
+      );
+      final occasionMatch = entry.linkedOccasionIds.any(
+        (id) => (occasionNames[id] ?? '').toLowerCase().contains(q),
+      );
+      return titleMatch ||
+          bodyMatch ||
+          tagMatch ||
+          goalMatch ||
+          occasionMatch;
+    }).toList();
+
+    result.sort((a, b) {
+      final byDate = b.entryDate.compareTo(a.entryDate);
+      if (byDate != 0) return byDate;
+      return b.createdAtUtc.compareTo(a.createdAtUtc);
+    });
+    return result;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,19 +96,29 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     final entriesAsync = ref.watch(activeEntriesProvider);
     final deletedAsync = ref.watch(deletedEntriesProvider);
     final conflictsAsync = ref.watch(unresolvedConflictsProvider);
+    final goals = ref.watch(activeGoalsProvider).value ?? const <GoalItem>[];
+    final occasions =
+        ref.watch(activeOccasionsProvider).value ?? const <OccasionItem>[];
     final allEntries = entriesAsync.value ?? const <JournalEntry>[];
     final deletedEntries = deletedAsync.value ?? const <JournalEntry>[];
     final conflicts = conflictsAsync.value ?? const <SyncConflict>[];
 
-    final tags = <String>{};
-    for (final e in allEntries) {
-      tags.addAll(e.tags);
-    }
-    final sortedTags = tags.toList()..sort();
+    final goalNames = {for (final g in goals) g.id: g.title};
+    final occasionNames = {for (final o in occasions) o.id: o.name};
 
-    final filtered = _selectedTag == null
-        ? allEntries
-        : allEntries.where((e) => e.tags.contains(_selectedTag)).toList();
+    final structuredLower = {
+      for (final c in EntryCategories.all) c.toLowerCase(),
+    };
+    final customTags = <String>{};
+    for (final e in allEntries) {
+      for (final t in e.tags) {
+        if (!structuredLower.contains(t.toLowerCase())) {
+          customTags.add(t);
+        }
+      }
+    }
+    final sortedCustomTags = customTags.toList()..sort();
+    final filtered = _filterAndSort(allEntries, goalNames, occasionNames);
 
     final isWide = MediaQuery.sizeOf(context).width >= 940;
     JournalEntry? activeSelection;
@@ -65,48 +129,106 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
       );
     }
 
+    final horizontalPad = MemoirLayout.isMobile(context) ? 20.0 : 28.0;
+
     return Column(
       children: [
-        // Header bar
         Padding(
-          padding: EdgeInsets.fromLTRB(
-            MemoirLayout.isMobile(context) ? 20 : 28,
-            20,
-            MemoirLayout.isMobile(context) ? 14 : 24,
-            10,
-          ),
-          child: Row(
+          padding: EdgeInsets.fromLTRB(horizontalPad, 20, horizontalPad, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Journal',
-                style: MemoirTypography.serif(
-                  color: colors.primaryText,
-                  size: 26,
-                  weight: 500,
-                ),
-              ),
-              const Spacer(),
-              if (deletedEntries.isNotEmpty)
-                TextButton.icon(
-                  onPressed: () =>
-                      _showDeletedSheet(context, deletedEntries),
-                  icon: Icon(
-                    LucideIcons300.trash2,
-                    size: 15,
-                    color: colors.mutedText,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your Entries',
+                          style: MemoirTypography.serif(
+                            color: colors.primaryText,
+                            size: 27,
+                            weight: 500,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Chronological pages across reflections, milestones, and goals.',
+                          style: MemoirTypography.sans(
+                            color: colors.secondaryText,
+                            size: 13.5,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  label: Text('Trash (${deletedEntries.length})'),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const GoalsScreen(),
+                          ),
+                        ),
+                        icon: const Icon(LucideIcons300.target, size: 14),
+                        label: const Text('Goals'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const OccasionsScreen(),
+                          ),
+                        ),
+                        icon: const Icon(LucideIcons300.sparkles, size: 14),
+                        label: const Text('Occasions'),
+                      ),
+                      if (deletedEntries.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: () =>
+                              _showDeletedSheet(context, deletedEntries),
+                          icon: Icon(
+                            LucideIcons300.trash2,
+                            size: 15,
+                            color: colors.mutedText,
+                          ),
+                          label: Text('Trash (${deletedEntries.length})'),
+                        ),
+                      IconButton(
+                        tooltip: 'New entry',
+                        onPressed: widget.onWriteNew,
+                        icon: Icon(
+                          LucideIcons300.penLine,
+                          size: 19,
+                          color: colors.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _searchController,
+                onChanged: (v) => setState(() => _searchQuery = v),
+                decoration: InputDecoration(
+                  hintText: 'Search entries, tags, goals, or occasions…',
+                  isDense: true,
+                  prefixIcon: const Icon(LucideIcons300.search, size: 16),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(LucideIcons300.x, size: 15),
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _searchQuery = '');
+                          },
+                        )
+                      : null,
                 ),
-              if (MemoirLayout.isMobile(context))
-                IconButton(
-                  tooltip: 'Search',
-                  onPressed: widget.onOpenSearch,
-                  icon: const Icon(LucideIcons300.search, size: 19),
-                ),
-              IconButton(
-                tooltip: 'New entry',
-                onPressed: widget.onWriteNew,
-                icon: Icon(LucideIcons300.penLine, size: 19, color: colors.accent),
               ),
             ],
           ),
@@ -161,32 +283,44 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
             ),
           ),
 
-        if (sortedTags.isNotEmpty)
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(
-                horizontal: MemoirLayout.isMobile(context) ? 20 : 28,
-              ),
-              children: [
-                _TagFilterPill(
-                  label: 'All',
-                  selected: _selectedTag == null,
-                  onTap: () => setState(() => _selectedTag = null),
-                ),
-                ...sortedTags.map(
-                  (t) => _TagFilterPill(
-                    label: '#$t',
-                    selected: _selectedTag == t,
-                    onTap: () => setState(
-                      () => _selectedTag = _selectedTag == t ? null : t,
-                    ),
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: horizontalPad),
+            children: [
+              ...EntryFilter.values.map(
+                (filter) => Padding(
+                  padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
+                  child: EditorialChip(
+                    label: filter.label,
+                    selected: _selectedFilter == filter &&
+                        _selectedCustomTag == null,
+                    onTap: () => setState(() {
+                      _selectedFilter = filter;
+                      _selectedCustomTag = null;
+                    }),
                   ),
                 ),
-              ],
-            ),
+              ),
+              ...sortedCustomTags.map(
+                (t) => Padding(
+                  padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
+                  child: EditorialChip(
+                    label: '#$t',
+                    selected: _selectedCustomTag == t,
+                    onTap: () => setState(() {
+                      _selectedCustomTag = _selectedCustomTag == t ? null : t;
+                      if (_selectedCustomTag != null) {
+                        _selectedFilter = EntryFilter.all;
+                      }
+                    }),
+                  ),
+                ),
+              ),
+            ],
           ),
+        ),
         const SizedBox(height: 6),
         const MemoirDivider(opacity: 0.5),
 
@@ -341,48 +475,6 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
   }
 }
 
-class _TagFilterPill extends StatelessWidget {
-  const _TagFilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.memoirColors;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: selected ? colors.accentSubtle : colors.surface,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? colors.accent : colors.divider,
-            ),
-          ),
-          child: Text(
-            label,
-            style: MemoirTypography.sans(
-              color: selected ? colors.accent : colors.secondaryText,
-              size: 12,
-              weight: selected ? 600 : 400,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _TimelineList extends StatelessWidget {
   const _TimelineList({
     required this.entries,
@@ -442,7 +534,7 @@ class _TimelineList extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            MemoirDateFormats.shortMonthDay(date),
+                            '${MemoirDateFormats.shortMonthDay(date)} · ${MemoirDateFormats.timeShort(entry.createdAtUtc)}',
                             style: MemoirTypography.sans(
                               color: isSelected
                                   ? colors.accent
@@ -498,6 +590,33 @@ class _TimelineList extends StatelessWidget {
                             size: 13,
                             height: 1.45,
                           ),
+                        ),
+                      ],
+                      if (entry.tags.isNotEmpty) ...[
+                        const SizedBox(height: 7),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: entry.tags.take(3).map((tag) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.accentSubtle,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                tag,
+                                style: MemoirTypography.sans(
+                                  color: colors.accent,
+                                  size: 10.5,
+                                  weight: 600,
+                                ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ],
                     ],

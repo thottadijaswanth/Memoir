@@ -11,7 +11,7 @@ import 'package:memoir/security/lock/vault_controller.dart';
 
 enum MemoirNavTab {
   home('Home', LucideIcons300.house),
-  journal('Journal', LucideIcons300.bookOpen),
+  entries('Entries', LucideIcons300.bookOpen),
   calendar('Calendar', LucideIcons300.calendar),
   search('Search', LucideIcons300.search),
   settings('Settings', LucideIcons300.settings);
@@ -19,6 +19,13 @@ enum MemoirNavTab {
   const MemoirNavTab(this.label, this.icon);
   final String label;
   final IconData icon;
+
+  static const List<MemoirNavTab> primaryTabs = [
+    MemoirNavTab.home,
+    MemoirNavTab.entries,
+    MemoirNavTab.calendar,
+    MemoirNavTab.settings,
+  ];
 }
 
 /// Adaptive navigation shell:
@@ -62,7 +69,7 @@ class MemoirScaffold extends ConsumerWidget {
         const SingleActivator(LogicalKeyboardKey.keyN, control: true):
             onNewEntry,
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
-            onSelectTab(MemoirNavTab.search),
+            onSelectTab(MemoirNavTab.entries),
         const SingleActivator(
           LogicalKeyboardKey.keyL,
           control: true,
@@ -88,12 +95,7 @@ class _MobileShell extends StatelessWidget {
   final ValueChanged<MemoirNavTab> onSelectTab;
   final Widget child;
 
-  static const _mobileTabs = [
-    MemoirNavTab.home,
-    MemoirNavTab.journal,
-    MemoirNavTab.calendar,
-    MemoirNavTab.settings,
-  ];
+  static const _mobileTabs = MemoirNavTab.primaryTabs;
 
   @override
   Widget build(BuildContext context) {
@@ -108,13 +110,13 @@ class _MobileShell extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 60,
+            height: 62,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: _mobileTabs.map((tab) {
                 final active = currentTab == tab ||
                     (currentTab == MemoirNavTab.search &&
-                        tab == MemoirNavTab.journal);
+                        tab == MemoirNavTab.entries);
                 final color = active ? colors.accent : colors.mutedText;
                 return Expanded(
                   child: InkWell(
@@ -242,8 +244,10 @@ class _DesktopShell extends StatelessWidget {
                 Expanded(
                   child: ListView(
                     padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 10),
-                    children: MemoirNavTab.values.map((tab) {
-                      final active = currentTab == tab;
+                    children: MemoirNavTab.primaryTabs.map((tab) {
+                      final active = currentTab == tab ||
+                          (currentTab == MemoirNavTab.search &&
+                              tab == MemoirNavTab.entries);
                       return _SidebarItem(
                         tab: tab,
                         active: active,
@@ -331,13 +335,22 @@ class _SidebarItem extends StatelessWidget {
     final iconColor = active ? colors.accent : colors.mutedText;
 
     final item = Material(
-      color: active ? colors.surface : Colors.transparent,
+      color: active ? colors.accentSubtle : Colors.transparent,
       borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
-        hoverColor: colors.surface.withValues(alpha: 0.6),
-        child: Padding(
+        hoverColor: colors.surface.withValues(alpha: 0.65),
+        child: Container(
+          decoration: active
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
+                  border: Border.all(
+                    color: colors.accent.withValues(alpha: 0.24),
+                    width: 0.9,
+                  ),
+                )
+              : null,
           padding: EdgeInsets.symmetric(
             horizontal: expanded ? 12 : 0,
             vertical: 10,

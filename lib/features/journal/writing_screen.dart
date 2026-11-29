@@ -15,7 +15,9 @@ import 'package:memoir/core/utils/date_formats.dart';
 import 'package:memoir/core/widgets/memoir_divider.dart';
 import 'package:memoir/core/widgets/memoir_status_pill.dart';
 import 'package:memoir/domain/models/attachment.dart';
+import 'package:memoir/domain/models/goal_item.dart';
 import 'package:memoir/domain/models/journal_entry.dart';
+import 'package:memoir/domain/models/occasion_item.dart';
 import 'package:memoir/domain/models/reflection_template.dart';
 import 'package:memoir/security/lock/vault_controller.dart';
 import 'package:memoir/sync/drive/sync_engine.dart';
@@ -32,11 +34,17 @@ class WritingScreen extends ConsumerStatefulWidget {
     this.existingEntry,
     this.initialDateKey,
     this.applyDailyTemplate = false,
+    this.initialTags,
+    this.initialGoalIds,
+    this.initialOccasionIds,
   });
 
   final JournalEntry? existingEntry;
   final String? initialDateKey;
   final bool applyDailyTemplate;
+  final List<String>? initialTags;
+  final List<String>? initialGoalIds;
+  final List<String>? initialOccasionIds;
 
   @override
   ConsumerState<WritingScreen> createState() => _WritingScreenState();
@@ -52,6 +60,8 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
   final ScrollController _editorScrollController = ScrollController();
 
   List<String> _tags = [];
+  List<String> _linkedGoalIds = [];
+  List<String> _linkedOccasionIds = [];
   JournalMood? _mood;
   String? _templateId;
   List<JournalAttachment> _attachments = [];
@@ -75,6 +85,8 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
       _createdAtUtc = existing.createdAtUtc;
       _titleController = TextEditingController(text: existing.title ?? '');
       _tags = List<String>.from(existing.tags);
+      _linkedGoalIds = List<String>.from(existing.linkedGoalIds);
+      _linkedOccasionIds = List<String>.from(existing.linkedOccasionIds);
       _mood = existing.mood;
       _templateId = existing.templateId;
       _persistedSnapshot = existing;
@@ -86,6 +98,10 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
           widget.initialDateKey ?? MemoirDateFormats.toDayKey(DateTime.now());
       _createdAtUtc = DateTime.now().toUtc();
       _titleController = TextEditingController();
+      _tags = List<String>.from(widget.initialTags ?? const []);
+      _linkedGoalIds = List<String>.from(widget.initialGoalIds ?? const []);
+      _linkedOccasionIds =
+          List<String>.from(widget.initialOccasionIds ?? const []);
       if (widget.applyDailyTemplate) {
         _templateId = ReflectionTemplates.dailyTemplateId;
         final ops = ReflectionTemplates.buildDeltaForPrompts(
@@ -189,6 +205,8 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
         cloudFileId: base?.cloudFileId,
         syncState: base?.syncState ?? EntrySyncState.pending,
         attachmentIds: _attachments.map((a) => a.id).toList(),
+        linkedGoalIds: _linkedGoalIds,
+        linkedOccasionIds: _linkedOccasionIds,
       );
 
       final saved = await repo.saveLocalEntry(draft);
@@ -321,6 +339,138 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
     ctrl.dispose();
     if (tag != null && tag.isNotEmpty && !_tags.contains(tag)) {
       setState(() => _tags = [..._tags, tag]);
+      _onChanged();
+    }
+  }
+
+  bool _hasCategory(String category) {
+    final lower = category.toLowerCase();
+    return _tags.any((t) => t.toLowerCase() == lower);
+  }
+
+  void _toggleCategory(String category) {
+    final lower = category.toLowerCase();
+    setState(() {
+      if (_hasCategory(category)) {
+        _tags = _tags.where((t) => t.toLowerCase() != lower).toList();
+      } else {
+        _tags = [..._tags, category];
+      }
+    });
+    _onChanged();
+  }
+
+  Future<void> _pickLinkedGoals() async {
+    final goals = ref.read(activeGoalsProvider).asData?.value ?? const <GoalItem>[];
+    if (goals.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No goals yet. Create a goal from Entries or Home.'),
+        ),
+      );
+      return;
+    }
+    final selected = Set<String>.from(_linkedGoalIds);
+    final result = await showDialog<Set<String>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Link goals'),
+          content: SizedBox(
+            width: 380,
+            child: ListView(
+              shrinkWrap: true,
+              children: goals.map((g) {
+                final checked = selected.contains(g.id);
+                return CheckboxListTile(
+                  value: checked,
+                  title: Text(g.title),
+                  subtitle: Text('${g.status.label} · ${g.effectiveProgress}%'),
+                  onChanged: (v) => setModalState(() {
+                    if (v == true) {
+                      selected.add(g.id);
+                    } else {
+                      selected.remove(g.id);
+                    }
+                  }),
+                );
+              }).toList(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(selected),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() => _linkedGoalIds = result.toList());
+      _onChanged();
+    }
+  }
+
+  Future<void> _pickLinkedOccasions() async {
+    final occasions =
+        ref.read(activeOccasionsProvider).asData?.value ?? const <OccasionItem>[];
+    if (occasions.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No occasions yet. Create one from Entries or Calendar.'),
+        ),
+      );
+      return;
+    }
+    final selected = Set<String>.from(_linkedOccasionIds);
+    final result = await showDialog<Set<String>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          title: const Text('Link occasions'),
+          content: SizedBox(
+            width: 380,
+            child: ListView(
+              shrinkWrap: true,
+              children: occasions.map((o) {
+                final checked = selected.contains(o.id);
+                return CheckboxListTile(
+                  value: checked,
+                  title: Text(o.name),
+                  subtitle: Text('${o.occasionType.label} · ${o.occasionDate}'),
+                  onChanged: (v) => setModalState(() {
+                    if (v == true) {
+                      selected.add(o.id);
+                    } else {
+                      selected.remove(o.id);
+                    }
+                  }),
+                );
+              }).toList(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(selected),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result != null && mounted) {
+      setState(() => _linkedOccasionIds = result.toList());
       _onChanged();
     }
   }
@@ -581,9 +731,7 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
                               ),
                             ),
 
-                            if (!_focusMode &&
-                                (settings.showMoodSelector ||
-                                    _tags.isNotEmpty)) ...[
+                            if (!_focusMode) ...[
                               _buildMetaBar(colors, settings.showMoodSelector),
                               const SizedBox(height: 6),
                             ],
@@ -812,9 +960,188 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
               ),
             ),
           ),
+          ..._buildCategoryAndLinkPills(colors),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildCategoryAndLinkPills(MemoirColors colors) {
+    final goals = ref.watch(activeGoalsProvider).asData?.value ?? const <GoalItem>[];
+    final occasions =
+        ref.watch(activeOccasionsProvider).asData?.value ?? const <OccasionItem>[];
+    final showGoalLink =
+        _hasCategory(EntryCategories.goals) || _linkedGoalIds.isNotEmpty;
+    final showOccasionLink =
+        _hasCategory(EntryCategories.occasions) || _linkedOccasionIds.isNotEmpty;
+
+    return [
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.only(top: 6),
+        child: Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Categorize this entry',
+              style: MemoirTypography.sans(
+                color: colors.mutedText,
+                size: 11.5,
+                weight: 500,
+              ),
+            ),
+            ...EntryCategories.all.map((category) {
+              final selected = _hasCategory(category);
+              return InkWell(
+                onTap: () => _toggleCategory(category),
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? colors.accentSubtle : colors.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: selected
+                          ? colors.accent.withValues(alpha: 0.45)
+                          : colors.cardBorder,
+                      width: 0.9,
+                    ),
+                  ),
+                  child: Text(
+                    category,
+                    style: MemoirTypography.sans(
+                      color: selected ? colors.accent : colors.secondaryText,
+                      size: 11.5,
+                      weight: selected ? 600 : 400,
+                    ),
+                  ),
+                ),
+              );
+            }),
+            if (showGoalLink)
+              InkWell(
+                onTap: _pickLinkedGoals,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.bronzeSubtle,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: colors.bronze.withValues(alpha: 0.45),
+                      width: 0.9,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons300.target, size: 12, color: colors.bronze),
+                      const SizedBox(width: 4),
+                      Text(
+                        _linkedGoalIds.isEmpty
+                            ? 'Link goal'
+                            : 'Goals (${_linkedGoalIds.length})',
+                        style: MemoirTypography.sans(
+                          color: colors.bronze,
+                          size: 11.5,
+                          weight: 600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (showOccasionLink)
+              InkWell(
+                onTap: _pickLinkedOccasions,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.bronzeSubtle,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: colors.bronze.withValues(alpha: 0.45),
+                      width: 0.9,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons300.sparkles,
+                        size: 12,
+                        color: colors.bronze,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _linkedOccasionIds.isEmpty
+                            ? 'Link occasion'
+                            : 'Occasions (${_linkedOccasionIds.length})',
+                        style: MemoirTypography.sans(
+                          color: colors.bronze,
+                          size: 11.5,
+                          weight: 600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+      if (_linkedGoalIds.isNotEmpty || _linkedOccasionIds.isNotEmpty)
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            ..._linkedGoalIds.map((id) {
+              final title = goals
+                      .where((g) => g.id == id)
+                      .map((g) => g.title)
+                      .firstOrNull ??
+                  'Linked goal';
+              return _LinkedRecordPill(
+                icon: LucideIcons300.target,
+                label: title,
+                colors: colors,
+                onRemove: () {
+                  setState(() => _linkedGoalIds.remove(id));
+                  _onChanged();
+                },
+              );
+            }),
+            ..._linkedOccasionIds.map((id) {
+              final name = occasions
+                      .where((o) => o.id == id)
+                      .map((o) => o.name)
+                      .firstOrNull ??
+                  'Linked occasion';
+              return _LinkedRecordPill(
+                icon: LucideIcons300.sparkles,
+                label: name,
+                colors: colors,
+                onRemove: () {
+                  setState(() => _linkedOccasionIds.remove(id));
+                  _onChanged();
+                },
+              );
+            }),
+          ],
+        ),
+    ];
   }
 
   Widget _buildAttachmentsStrip(MemoirColors colors) {
@@ -981,5 +1308,56 @@ class _AutosaveLabel extends StatelessWidget {
         },
       _SaveStatus.idle => const SizedBox.shrink(),
     };
+  }
+}
+
+class _LinkedRecordPill extends StatelessWidget {
+  const _LinkedRecordPill({
+    required this.icon,
+    required this.label,
+    required this.colors,
+    required this.onRemove,
+  });
+
+  final IconData icon;
+  final String label;
+  final MemoirColors colors;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: colors.cardBorder, width: 0.9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: colors.bronze),
+          const SizedBox(width: 5),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 160),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: MemoirTypography.sans(
+                color: colors.primaryText,
+                size: 11.5,
+                weight: 500,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          GestureDetector(
+            onTap: onRemove,
+            child: Icon(LucideIcons300.x, size: 12, color: colors.mutedText),
+          ),
+        ],
+      ),
+    );
   }
 }

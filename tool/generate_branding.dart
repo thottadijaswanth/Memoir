@@ -57,11 +57,11 @@ void main() {
 
 img.Image _renderIcon(int size) {
   final canvas = img.Image(width: size, height: size, numChannels: 4);
-  final bg = img.ColorRgba8(0x17, 0x19, 0x18, 0xFF);
-  final border = img.ColorRgba8(0x32, 0x35, 0x31, 0xFF);
-  final parchment = img.ColorRgba8(0xF0, 0xEE, 0xE9, 0xFF);
-  final muted = img.ColorRgba8(0xB8, 0xB5, 0xAE, 0xFF);
-  final accent = img.ColorRgba8(0xC9, 0xB7, 0x8A, 0xFF);
+  final bg = img.ColorRgba8(0x2A, 0x3E, 0x4B, 0xFF); // #2A3E4B deep blue-grey
+  final border = img.ColorRgba8(0x7F, 0xA6, 0xB8, 0xFF); // #7FA6B8 muted blue
+  final parchment = img.ColorRgba8(0xF7, 0xFB, 0xFD, 0xFF); // #F7FBFD pale surface
+  final muted = img.ColorRgba8(0xD6, 0xE6, 0xEF, 0xFF); // #D6E6EF light blue
+  final accent = img.ColorRgba8(0x7F, 0xA6, 0xB8, 0xFF); // #7FA6B8 muted blue
 
   // Rounded squircle background with anti-aliased edges
   final radius = size * 0.22;
@@ -81,14 +81,14 @@ img.Image _renderIcon(int size) {
         canvas.setPixel(x, y, bg);
       } else if (dist < 1.0) {
         final alpha = ((1.0 - (dist + 1.0) / 2.0) * 255).round().clamp(0, 255);
-        canvas.setPixelRgba(x, y, 0x17, 0x19, 0x18, alpha);
+        canvas.setPixelRgba(x, y, 0x2A, 0x3E, 0x4B, alpha);
       } else {
         canvas.setPixelRgba(x, y, 0, 0, 0, 0);
       }
 
       // Subtle hairline inner rim
       if (dist >= -4.5 && dist <= -1.2) {
-        _blendPixel(canvas, x, y, border, 0.75);
+        _blendPixel(canvas, x, y, border, 0.7);
       }
     }
   }

@@ -12,8 +12,6 @@
 Pre-built releases are published directly on GitHub Releases:
 
 - **Latest Release Page:** [github.com/thottadijaswanth/Memoir/releases/latest](https://github.com/thottadijaswanth/Memoir/releases/latest)
-- **Android APK:** [MEMOIR-Android.apk](https://github.com/thottadijaswanth/Memoir/releases/latest/download/MEMOIR-Android.apk) *(Android 7.0+ / API 24+)*
-- **Windows ZIP:** [MEMOIR-Windows.zip](https://github.com/thottadijaswanth/Memoir/releases/latest/download/MEMOIR-Windows.zip) *(Windows 10 / 11 x64)*
 - **Privacy Policy:** [thottadijaswanth.github.io/Memoir/privacy-policy.html](https://thottadijaswanth.github.io/Memoir/privacy-policy.html)
 
 ---
@@ -46,12 +44,12 @@ Read the full [Privacy Policy](https://thottadijaswanth.github.io/Memoir/privacy
 ## Installation
 
 ### Android
-1. Download [`MEMOIR-Android.apk`](https://github.com/thottadijaswanth/Memoir/releases/latest/download/MEMOIR-Android.apk) on your Android device (Android 7.0+).
+1. Download the Android APK from [GitHub Releases](https://github.com/thottadijaswanth/Memoir/releases/latest) on your Android device (Android 7.0+).
 2. Open the downloaded `.apk` file and allow installation from your browser or file manager if prompted.
 3. Launch **MEMOIR**, set your vault password, and save your recovery key somewhere safe offline.
 
 ### Windows
-1. Download [`MEMOIR-Windows.zip`](https://github.com/thottadijaswanth/Memoir/releases/latest/download/MEMOIR-Windows.zip).
+1. Download the Windows ZIP archive from [GitHub Releases](https://github.com/thottadijaswanth/Memoir/releases/latest).
 2. Extract the entire ZIP archive to a folder on your PC (e.g., `C:\Users\<YourName>\Apps\MEMOIR\`).
    > **Important:** Keep `memoir.exe` together with all `.dll` files and the `data\` directory in the same folder.
 3. Run `memoir.exe`. *(On first launch, Windows SmartScreen may ask for confirmation for unsigned open-source executables — click **More info > Run anyway**.)*

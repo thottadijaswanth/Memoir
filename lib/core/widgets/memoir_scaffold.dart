@@ -110,16 +110,29 @@ class _MobileShell extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 62,
+            height: 64,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: _mobileTabs.map((tab) {
                 final active = currentTab == tab ||
                     (currentTab == MemoirNavTab.search &&
                         tab == MemoirNavTab.entries);
-                final color = active
-                    ? (colors.isDark ? colors.accent : colors.primaryText)
-                    : colors.mutedText;
+                final isAndroidDark = colors.isDark &&
+                    Theme.of(context).platform == TargetPlatform.android;
+                final iconColor = active
+                    ? (isAndroidDark
+                        ? const Color(0xFFF7FBFD)
+                        : (colors.isDark ? colors.accent : colors.primaryText))
+                    : (isAndroidDark
+                        ? const Color(0xFF708796)
+                        : colors.mutedText);
+                final labelColor = active
+                    ? (isAndroidDark
+                        ? const Color(0xFFF7FBFD)
+                        : (colors.isDark ? colors.accent : colors.primaryText))
+                    : (isAndroidDark
+                        ? const Color(0xFF708796)
+                        : colors.mutedText);
                 return Expanded(
                   child: InkWell(
                     onTap: () => onSelectTab(tab),
@@ -128,12 +141,29 @@ class _MobileShell extends StatelessWidget {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(tab.icon, size: 20, color: color),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isAndroidDark ? 14 : 0,
+                            vertical: isAndroidDark ? 4 : 0,
+                          ),
+                          decoration: isAndroidDark && active
+                              ? BoxDecoration(
+                                  color: const Color(0xFF283A47),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: colors.accent.withValues(alpha: 0.7),
+                                    width: 0.9,
+                                  ),
+                                )
+                              : null,
+                          child: Icon(tab.icon, size: 20, color: iconColor),
+                        ),
                         const SizedBox(height: 4),
                         Text(
                           tab.label,
                           style: MemoirTypography.sans(
-                            color: color,
+                            color: labelColor,
                             size: 11,
                             weight: active ? 600 : 400,
                           ),

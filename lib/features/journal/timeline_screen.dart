@@ -258,14 +258,6 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Chronological pages across reflections, milestones, and goals.',
-                style: MemoirTypography.sans(
-                  color: colors.secondaryText,
-                  size: 13.5,
-                ),
-              ),
               if (isMobile) ...[
                 const SizedBox(height: 10),
                 Wrap(

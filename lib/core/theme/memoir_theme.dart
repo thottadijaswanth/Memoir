@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:memoir/core/theme/memoir_colors.dart';
 import 'package:memoir/core/theme/memoir_spacing.dart';
@@ -5,11 +7,18 @@ import 'package:memoir/core/theme/memoir_typography.dart';
 
 /// Builds deliberate dark and light Editorial ThemeData instances for MEMOIR 2.0.
 abstract final class MemoirTheme {
-  static ThemeData dark() => _build(MemoirColors.dark, Brightness.dark);
+  static ThemeData dark({bool? isAndroid}) =>
+      _build(MemoirColors.dark, Brightness.dark, isAndroid: isAndroid);
 
   static ThemeData light() => _build(MemoirColors.light, Brightness.light);
 
-  static ThemeData _build(MemoirColors colors, Brightness brightness) {
+  static ThemeData _build(
+    MemoirColors colors,
+    Brightness brightness, {
+    bool? isAndroid,
+  }) {
+    final isAndroidDark = brightness == Brightness.dark &&
+        (isAndroid ?? defaultTargetPlatform == TargetPlatform.android);
     final textTheme = MemoirTypography.buildTextTheme(colors);
     final ctaBg = brightness == Brightness.light ? colors.primaryText : colors.accent;
     final ctaFg = brightness == Brightness.light ? colors.background : colors.onAccent;
@@ -168,19 +177,24 @@ abstract final class MemoirTheme {
         style: ButtonStyle(
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return colors.primaryText;
+              return isAndroidDark ? const Color(0xFFF7FBFD) : colors.primaryText;
             }
-            return colors.secondaryText;
+            return isAndroidDark ? const Color(0xFF839BA9) : colors.secondaryText;
           }),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return colors.accentSubtle;
+              return isAndroidDark
+                  ? const Color(0xFF2D4352)
+                  : colors.accentSubtle;
             }
-            return colors.surface;
+            return isAndroidDark ? const Color(0xFF151C21) : colors.surface;
           }),
           side: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return BorderSide(color: colors.accent);
+              return BorderSide(
+                color: isAndroidDark ? const Color(0xFF8FB6C8) : colors.accent,
+                width: isAndroidDark ? 1.2 : 1.0,
+              );
             }
             return BorderSide(color: colors.cardBorder);
           }),
@@ -193,34 +207,58 @@ abstract final class MemoirTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return colors.mutedText.withValues(alpha: 0.45);
+          }
           if (states.contains(WidgetState.selected)) {
+            if (isAndroidDark) return const Color(0xFFF7FBFD);
             return brightness == Brightness.light
                 ? colors.primaryText
                 : colors.accent;
           }
-          return colors.mutedText;
+          return isAndroidDark ? const Color(0xFF7B93A2) : colors.mutedText;
         }),
         trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return colors.accentSubtle;
+          if (states.contains(WidgetState.disabled)) {
+            return colors.elevatedSurface.withValues(alpha: 0.35);
           }
-          return colors.elevatedSurface.withValues(alpha: 0.65);
+          if (states.contains(WidgetState.selected)) {
+            return isAndroidDark
+                ? const Color(0xFF4F7588)
+                : colors.accentSubtle;
+          }
+          return isAndroidDark
+              ? const Color(0xFF192229)
+              : colors.elevatedSurface.withValues(alpha: 0.65);
         }),
-        trackOutlineColor: WidgetStateProperty.all(colors.cardBorder),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (isAndroidDark && states.contains(WidgetState.selected)) {
+            return const Color(0xFF8FB6C8);
+          }
+          return colors.cardBorder;
+        }),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return colors.accent;
+          if (states.contains(WidgetState.selected)) {
+            return isAndroidDark ? const Color(0xFF8FB6C8) : colors.accent;
+          }
           return Colors.transparent;
         }),
         checkColor: WidgetStateProperty.all(colors.onAccent),
-        side: BorderSide(color: colors.mutedText, width: 1.4),
+        side: BorderSide(
+          color: isAndroidDark ? const Color(0xFF708898) : colors.mutedText,
+          width: 1.4,
+        ),
       ),
       sliderTheme: SliderThemeData(
-        activeTrackColor: colors.accent,
+        activeTrackColor: isAndroidDark ? const Color(0xFF8FB6C8) : colors.accent,
         inactiveTrackColor: colors.elevatedSurface,
-        thumbColor:
-            brightness == Brightness.light ? colors.primaryText : colors.accent,
+        thumbColor: isAndroidDark
+            ? const Color(0xFFF7FBFD)
+            : (brightness == Brightness.light
+                ? colors.primaryText
+                : colors.accent),
         overlayColor: colors.accent.withValues(alpha: 0.16),
       ),
       popupMenuTheme: PopupMenuThemeData(

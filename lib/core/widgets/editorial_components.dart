@@ -205,12 +205,22 @@ class EditorialChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.memoirColors;
+    final isAndroidDark = colors.isDark &&
+        Theme.of(context).platform == TargetPlatform.android;
     final toneColor = useBronze ? colors.bronze : colors.accent;
-    final toneBg = useBronze ? colors.bronzeSubtle : colors.accentSubtle;
-    final activeTextColor = colors.isDark ? toneColor : colors.primaryText;
+    final toneBg = isAndroidDark
+        ? const Color(0xFF2A3E4B)
+        : (useBronze ? colors.bronzeSubtle : colors.accentSubtle);
+    final activeTextColor = isAndroidDark
+        ? const Color(0xFFF7FBFD)
+        : (colors.isDark ? toneColor : colors.primaryText);
+    final inactiveTextColor =
+        isAndroidDark ? const Color(0xFF93AAB8) : colors.secondaryText;
 
     return Material(
-      color: selected ? toneBg : colors.surface,
+      color: selected
+          ? toneBg
+          : (isAndroidDark ? const Color(0xFF171E24) : colors.surface),
       borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
       child: InkWell(
         onTap: onTap,
@@ -224,9 +234,11 @@ class EditorialChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
             border: Border.all(
               color: selected
-                  ? toneColor.withValues(alpha: 0.85)
+                  ? (isAndroidDark
+                      ? const Color(0xFF8FB6C8)
+                      : toneColor.withValues(alpha: 0.85))
                   : colors.cardBorder,
-              width: selected ? 1.1 : 0.9,
+              width: selected ? 1.15 : 0.9,
             ),
           ),
           child: Row(
@@ -236,14 +248,14 @@ class EditorialChip extends StatelessWidget {
                 Icon(
                   icon,
                   size: compact ? 12 : 13.5,
-                  color: selected ? activeTextColor : colors.secondaryText,
+                  color: selected ? activeTextColor : inactiveTextColor,
                 ),
                 SizedBox(width: compact ? 4 : 6),
               ],
               Text(
                 label,
                 style: MemoirTypography.sans(
-                  color: selected ? activeTextColor : colors.secondaryText,
+                  color: selected ? activeTextColor : inactiveTextColor,
                   size: compact ? 11.5 : 12.5,
                   weight: selected ? 600 : 500,
                 ),

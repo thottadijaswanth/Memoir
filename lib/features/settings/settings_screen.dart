@@ -198,6 +198,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const _SectionHeader('Appearance'),
               _SettingTile(
                 title: 'Theme',
+                stackOnMobile: true,
                 trailing: SegmentedButton<ThemeMode>(
                   segments: const [
                     ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
@@ -231,25 +232,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ),
               const MemoirDivider(opacity: 0.45),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Serif writing typeface (Lora)'),
+              _SettingsSwitchTile(
+                title: 'Serif writing typeface (Lora)',
                 value: settings.useSerifBody,
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
                     .update((s) => s.copyWith(useSerifBody: v)),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Show "On this day"'),
+              _SettingsSwitchTile(
+                title: 'Show "On this day"',
                 value: settings.showOnThisDay,
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
                     .update((s) => s.copyWith(showOnThisDay: v)),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Optional mood selector'),
+              _SettingsSwitchTile(
+                title: 'Optional mood selector',
                 value: settings.showMoodSelector,
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
@@ -259,17 +257,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               const SizedBox(height: 30),
               // REMINDERS
               const _SectionHeader('Reminders'),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Occasion reminders'),
+              _SettingsSwitchTile(
+                title: 'Occasion reminders',
                 value: settings.occasionRemindersEnabled,
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
                     .update((s) => s.copyWith(occasionRemindersEnabled: v)),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Goal target reminders'),
+              _SettingsSwitchTile(
+                title: 'Goal target reminders',
                 value: settings.goalRemindersEnabled,
                 onChanged: (v) => ref
                     .read(appSettingsProvider.notifier)
@@ -319,13 +315,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const MemoirDivider(opacity: 0.45),
               if (vault.biometricSupport != BiometricSupportStatus.unavailable)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    Platform.isWindows
-                        ? 'Windows Hello unlock'
-                        : 'Biometric unlock',
-                  ),
+                _SettingsSwitchTile(
+                  title: Platform.isWindows
+                      ? 'Windows Hello unlock'
+                      : 'Biometric unlock',
                   value: vault.biometricEnabled,
                   onChanged: (enable) async {
                     if (enable) {
@@ -371,37 +364,106 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                 )
               else ...[
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(LucideIcons300.cloud, size: 19),
-                  title: Text(syncState.connectedEmail!),
-                  subtitle: Text(
-                    '${_syncStatusText(syncState)} · ${MemoirDateFormats.relativeSyncTime(syncState.lastSyncedAtUtc)}',
-                    style: MemoirTypography.sans(
-                      color: colors.mutedText,
-                      size: 12.5,
+                if (MemoirLayout.isMobile(context))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const Icon(LucideIcons300.cloud, size: 19),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    syncState.connectedEmail!,
+                                    softWrap: true,
+                                    style: MemoirTypography.sans(
+                                      color: colors.primaryText,
+                                      size: 14.5,
+                                      weight: 500,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${_syncStatusText(syncState)} · ${MemoirDateFormats.relativeSyncTime(syncState.lastSyncedAtUtc)}',
+                                    style: MemoirTypography.sans(
+                                      color: colors.mutedText,
+                                      size: 12.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 33),
+                          child: Wrap(
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton(
+                                onPressed:
+                                    syncState.status == SyncOverallStatus.syncing
+                                        ? null
+                                        : () => ref
+                                            .read(
+                                              syncControllerProvider.notifier,
+                                            )
+                                            .syncNow(interactiveAuth: true),
+                                child: const Text('Sync now'),
+                              ),
+                              TextButton(
+                                onPressed: () => ref
+                                    .read(syncControllerProvider.notifier)
+                                    .disconnectGoogleAccount(),
+                                child: const Text('Disconnect'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(LucideIcons300.cloud, size: 19),
+                    title: Text(syncState.connectedEmail!),
+                    subtitle: Text(
+                      '${_syncStatusText(syncState)} · ${MemoirDateFormats.relativeSyncTime(syncState.lastSyncedAtUtc)}',
+                      style: MemoirTypography.sans(
+                        color: colors.mutedText,
+                        size: 12.5,
+                      ),
+                    ),
+                    trailing: Wrap(
+                      spacing: 8,
+                      children: [
+                        OutlinedButton(
+                          onPressed:
+                              syncState.status == SyncOverallStatus.syncing
+                                  ? null
+                                  : () => ref
+                                      .read(syncControllerProvider.notifier)
+                                      .syncNow(interactiveAuth: true),
+                          child: const Text('Sync now'),
+                        ),
+                        TextButton(
+                          onPressed: () => ref
+                              .read(syncControllerProvider.notifier)
+                              .disconnectGoogleAccount(),
+                          child: const Text('Disconnect'),
+                        ),
+                      ],
                     ),
                   ),
-                  trailing: Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton(
-                        onPressed: syncState.status == SyncOverallStatus.syncing
-                            ? null
-                            : () => ref
-                                .read(syncControllerProvider.notifier)
-                                .syncNow(interactiveAuth: true),
-                        child: const Text('Sync now'),
-                      ),
-                      TextButton(
-                        onPressed: () => ref
-                            .read(syncControllerProvider.notifier)
-                            .disconnectGoogleAccount(),
-                        child: const Text('Disconnect'),
-                      ),
-                    ],
-                  ),
-                ),
                 if (syncState.errorMessage != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -760,18 +822,86 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-class _SettingTile extends StatelessWidget {
-  const _SettingTile({
+class _SettingsSwitchTile extends StatelessWidget {
+  const _SettingsSwitchTile({
     required this.title,
-    required this.trailing,
+    required this.value,
+    required this.onChanged,
   });
 
   final String title;
-  final Widget trailing;
+  final bool value;
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.memoirColors;
+    final isAndroidDark =
+        Theme.of(context).platform == TargetPlatform.android && colors.isDark;
+    if (!isAndroidDark) {
+      return SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(title),
+        value: value,
+        onChanged: onChanged,
+      );
+    }
+
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        title,
+        style: MemoirTypography.sans(
+          color: value ? colors.primaryText : colors.mutedText,
+          size: 14.5,
+          weight: value ? 500 : 400,
+        ),
+      ),
+      value: value,
+      onChanged: onChanged,
+    );
+  }
+}
+
+class _SettingTile extends StatelessWidget {
+  const _SettingTile({
+    required this.title,
+    required this.trailing,
+    this.stackOnMobile = false,
+  });
+
+  final String title;
+  final Widget trailing;
+  final bool stackOnMobile;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.memoirColors;
+    final shouldStack = stackOnMobile && MemoirLayout.isMobile(context);
+
+    if (shouldStack) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: MemoirTypography.sans(
+                color: colors.primaryText,
+                size: 14.5,
+                weight: 500,
+              ),
+            ),
+            const SizedBox(height: 10),
+            trailing,
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
@@ -781,6 +911,8 @@ class _SettingTile extends StatelessWidget {
           Expanded(
             child: Text(
               title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: MemoirTypography.sans(
                 color: colors.primaryText,
                 size: 14.5,

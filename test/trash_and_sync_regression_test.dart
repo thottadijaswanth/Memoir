@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:memoir/app/di.dart';
 import 'package:memoir/core/theme/memoir_theme.dart';
+import 'package:memoir/core/widgets/memoir_logo.dart';
+import 'package:memoir/core/widgets/memoir_scaffold.dart';
 import 'package:memoir/data/database/memoir_database.dart';
 import 'package:memoir/data/repositories/attachment_repository.dart';
 import 'package:memoir/data/repositories/goal_repository.dart';
@@ -18,6 +20,7 @@ import 'package:memoir/domain/models/occasion_item.dart';
 import 'package:memoir/features/calendar/calendar_screen.dart';
 import 'package:memoir/features/home/home_screen.dart';
 import 'package:memoir/features/journal/timeline_screen.dart';
+import 'package:memoir/features/settings/settings_screen.dart';
 import 'package:memoir/security/crypto/crypto_engine.dart';
 import 'package:memoir/security/crypto/key_envelope.dart';
 import 'package:memoir/security/lock/vault_controller.dart';
@@ -505,4 +508,117 @@ void main() {
     expect(find.text('Finish Release'), findsOneWidget);
     expect(find.text('Winter Milestone'), findsOneWidget);
   });
+
+  testWidgets('Final polish: Android dark Settings layout, Google email stacking, removed Entries subtitle, and Logo', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final store = _MemStore();
+    final container = ProviderContainer(
+      overrides: [
+        cryptoEngineProvider.overrideWithValue(crypto),
+        secureKeyStoreProvider.overrideWithValue(store),
+        biometricServiceProvider.overrideWithValue(_NoBio(store, crypto)),
+        activeEntriesProvider.overrideWithValue(
+          const AsyncValue.data(<JournalEntry>[]),
+        ),
+        deletedEntriesProvider.overrideWithValue(
+          const AsyncValue.data(<JournalEntry>[]),
+        ),
+        unresolvedConflictsProvider.overrideWithValue(const AsyncValue.data([])),
+        activeGoalsProvider.overrideWithValue(const AsyncValue.data(<GoalItem>[])),
+        activeOccasionsProvider.overrideWithValue(
+          const AsyncValue.data(<OccasionItem>[]),
+        ),
+        syncControllerProvider.overrideWith(
+          () => _ConnectedSyncStub('jaswanth.journal.test@gmail.com'),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    // 1. Entries subtitle removed on Android & Windows
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: MemoirTheme.dark(isAndroid: true)
+              .copyWith(platform: TargetPlatform.android),
+          home: MemoirScaffold(
+            currentTab: MemoirNavTab.entries,
+            onSelectTab: (_) {},
+            onNewEntry: () {},
+            child: TimelineScreen(
+              onOpenEntry: (_) {},
+              onWriteNew: () {},
+              onOpenSearch: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Chronological pages across reflections, milestones, and goals.'),
+      findsNothing,
+    );
+
+    // 2. Narrow Android Dark Settings: Theme single-line + Google email single-line with buttons below
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: MemoirTheme.dark(isAndroid: true)
+              .copyWith(platform: TargetPlatform.android),
+          home: const Scaffold(body: SettingsScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final themeRect = tester.getRect(find.text('Theme'));
+    expect(themeRect.height, lessThan(36));
+
+    final emailFinder = find.text('jaswanth.journal.test@gmail.com');
+    expect(emailFinder, findsOneWidget);
+    final emailRect = tester.getRect(emailFinder);
+    expect(emailRect.width, greaterThan(220));
+    expect(emailRect.height, lessThan(60));
+    final syncBtnRect = tester.getRect(find.text('Sync now'));
+    expect(syncBtnRect.top, greaterThanOrEqualTo(emailRect.bottom));
+
+    // 3. Logo renders in both Light & Dark themes
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MemoirTheme.light(),
+        home: const Scaffold(body: Center(child: MemoirLogo(size: 52))),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(MemoirLogo), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: MemoirTheme.dark(isAndroid: true),
+        home: const Scaffold(body: Center(child: MemoirLogo(size: 52))),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(MemoirLogo), findsOneWidget);
+  });
+}
+
+class _ConnectedSyncStub extends SyncController {
+  _ConnectedSyncStub(this._email);
+  final String _email;
+
+  @override
+  SyncStatusState build() => SyncStatusState(
+    status: SyncOverallStatus.synced,
+    connectedEmail: _email,
+    lastSyncedAtUtc: DateTime.now().toUtc(),
+  );
 }

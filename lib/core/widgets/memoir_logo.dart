@@ -18,17 +18,27 @@ class MemoirLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.memoirColors;
+    final frameColor =
+        colors.isDark ? const Color(0xFF2A3E4B) : const Color(0xFFD6E6EF);
+    final borderColor = colors.accent.withValues(alpha: 0.65);
+    final strokeColor =
+        colors.isDark ? const Color(0xFFF7FBFD) : const Color(0xFF2A3E4B);
+    final spineColor =
+        colors.isDark ? const Color(0xFFD6E6EF) : const Color(0xFF7FA6B8);
+    final accentColor =
+        colors.isDark ? const Color(0xFF7FA6B8) : const Color(0xFF2A3E4B);
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         CustomPaint(
           size: Size.square(size),
           painter: _MemoirMarkPainter(
-            strokeColor: colors.primaryText,
-            spineColor: colors.mutedText,
-            accentColor: colors.accent,
-            frameColor: colors.surface,
-            borderColor: colors.divider,
+            strokeColor: strokeColor,
+            spineColor: spineColor,
+            accentColor: accentColor,
+            frameColor: frameColor,
+            borderColor: borderColor,
           ),
         ),
         if (showWordmark) ...[

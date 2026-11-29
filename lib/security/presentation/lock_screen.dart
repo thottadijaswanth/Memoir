@@ -191,7 +191,7 @@ class _LockScreenState extends ConsumerState<LockScreen>
                             label: Text(
                               Platform.isWindows
                                   ? 'Unlock with Windows Hello'
-                                  : 'Unlock with biometrics',
+                                  : 'Unlock with biometrics or device lock',
                             ),
                           ),
                         ),

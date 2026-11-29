@@ -334,4 +334,88 @@ void main() {
     expect(bio.unlockAttempts, 2);
     expect(container.read(vaultProvider).status, VaultStatus.unlocked);
   });
+
+  testWidgets('LockScreen disables stale biometrics on invalidation and allows password fallback', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final store = _InMemoryKeyStore();
+    final crypto = CryptoEngine(kdfParams: KdfParams.fastTest);
+    final created = await tester.runAsync(
+      () => crypto.createVault(password: 'fallback-pw-99'),
+    );
+    created!.session.dispose();
+    await store.saveEnvelope(created.envelope);
+
+    final bio = _FakeWorkingBiometricService(store, crypto, null);
+    final container = ProviderContainer(
+      overrides: [
+        cryptoEngineProvider.overrideWithValue(crypto),
+        secureKeyStoreProvider.overrideWithValue(store),
+        biometricServiceProvider.overrideWithValue(
+          _InvalidatingBiometricService(store, crypto),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    // Keep unused local variable reference clean
+    expect(bio.unlockAttempts, 0);
+
+    container.read(vaultProvider);
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: MemoirTheme.dark(),
+          home: const LockScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(container.read(vaultProvider).biometricEnabled, isFalse);
+    expect(
+      find.text(
+        'Biometrics or device lock changed on this device. Please unlock with your password and re-enable.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byType(TextField), 'fallback-pw-99');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Unlock'));
+    await tester.pump();
+    for (var i = 0; i < 20; i++) {
+      if (container.read(vaultProvider).status == VaultStatus.unlocked) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(container.read(vaultProvider).status, VaultStatus.unlocked);
+  });
+}
+
+class _InvalidatingBiometricService extends BiometricService {
+  _InvalidatingBiometricService(SecureKeyStore store, CryptoEngine crypto)
+    : super(keyStore: store, crypto: crypto);
+
+  @override
+  Future<BiometricSupportStatus> checkSupport() async =>
+      BiometricSupportStatus.available;
+
+  @override
+  Future<bool> isEnabled() async => true;
+
+  @override
+  Future<BiometricOutcome> unlock() async => BiometricOutcome.fail(
+    'Biometrics or device lock changed on this device. Please unlock with your password and re-enable.',
+    invalidated: true,
+  );
 }

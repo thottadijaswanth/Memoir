@@ -69,13 +69,22 @@ class SecureKeyStore {
   Future<Map<String, dynamic>?> loadBiometricBlob() async {
     final raw = await _storage.read(key: _biometricWrapKey);
     if (raw == null || raw.isEmpty) return null;
-    return jsonDecode(raw) as Map<String, dynamic>;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> isBiometricEnabled() async {
-    final flag = await _storage.read(key: _biometricEnabledKey);
-    final blob = await _storage.read(key: _biometricWrapKey);
-    return flag == 'true' && blob != null && blob.isNotEmpty;
+    try {
+      final flag = await _storage.read(key: _biometricEnabledKey);
+      final blob = await _storage.read(key: _biometricWrapKey);
+      return flag == 'true' && blob != null && blob.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> clearBiometric() async {

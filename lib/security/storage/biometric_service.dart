@@ -42,11 +42,13 @@ class BiometricOutcome {
       );
 }
 
-/// Manages biometric authorization and cryptographic wrapping of the Master Encryption Key.
+/// Manages biometric / device credential authorization and cryptographic wrapping
+/// of the Master Encryption Key.
 ///
-/// - Android: uses `AndroidKeyStore` + `BiometricPrompt` (`CryptoObject`) so the OS
-///   hardware keystore only releases the AES-GCM cipher after biometric verification,
-///   and automatically invalidates the key if biometric enrollment changes.
+/// - Android: uses `AndroidKeyStore` + `BiometricPrompt` (`CryptoObject` for
+///   `BIOMETRIC_STRONG` / combined `BIOMETRIC_STRONG | DEVICE_CREDENTIAL` on API 30+,
+///   and timed hardware-keystore keys for `DEVICE_CREDENTIAL` fallback on API 24-29
+///   or non-Class-3 devices).
 /// - Windows: uses `local_auth` (Windows Hello) to authorize unwrapping a Credential
 ///   Manager / DPAPI-protected biometric wrapping key (`FlutterSecureStorage`), then
 ///   decrypting the wrapped MEK with AES-256-GCM.
@@ -56,25 +58,34 @@ class BiometricService {
     required this._crypto,
     LocalAuthentication? localAuth,
     FlutterSecureStorage? secureStorage,
+    MethodChannel? channel,
+    bool? isAndroidPlatform,
+    bool? isWindowsPlatform,
   }) : _localAuth = localAuth ?? LocalAuthentication(),
        _secureStorage = secureStorage ??
            const FlutterSecureStorage(
              aOptions: AndroidOptions(resetOnError: false),
              wOptions: WindowsOptions(),
-           );
+           ),
+       _channel = channel ?? _defaultChannel,
+       _isAndroid = isAndroidPlatform ?? Platform.isAndroid,
+       _isWindows = isWindowsPlatform ?? Platform.isWindows;
 
   final SecureKeyStore _keyStore;
   final CryptoEngine _crypto;
   final LocalAuthentication _localAuth;
   final FlutterSecureStorage _secureStorage;
+  final MethodChannel _channel;
+  final bool _isAndroid;
+  final bool _isWindows;
 
-  static const _channel = MethodChannel('app.memoir.journal/biometric_crypto');
+  static const _defaultChannel = MethodChannel('app.memoir.journal/biometric_crypto');
   static const _winBioKekKey = 'memoir_win_bio_kek_v1';
   static const _bioAad = 'memoir:mek:biometric:v1';
 
   Future<BiometricSupportStatus> checkSupport() async {
     try {
-      if (Platform.isAndroid) {
+      if (_isAndroid) {
         final status = await _channel.invokeMethod<String>('checkSupport');
         return switch (status) {
           'available' => BiometricSupportStatus.available,
@@ -82,7 +93,7 @@ class BiometricService {
           _ => BiometricSupportStatus.unavailable,
         };
       }
-      if (Platform.isWindows) {
+      if (_isWindows) {
         final supported = await _localAuth.isDeviceSupported();
         if (!supported) return BiometricSupportStatus.unavailable;
         final canCheck = await _localAuth.canCheckBiometrics;
@@ -97,42 +108,68 @@ class BiometricService {
   }
 
   Future<bool> isEnabled() async {
-    final enabled = await _keyStore.isBiometricEnabled();
-    if (!enabled) return false;
-    if (Platform.isAndroid) {
-      try {
-        final hasKey =
-            await _channel.invokeMethod<bool>('hasBiometricKey') ?? false;
-        if (!hasKey) {
+    try {
+      final enabled = await _keyStore.isBiometricEnabled();
+      if (!enabled) return false;
+      if (_isAndroid) {
+        final blob = await _keyStore.loadBiometricBlob();
+        if (blob == null || blob['platform'] != 'android') {
           await _keyStore.clearBiometric();
           return false;
         }
-      } catch (_) {}
+        final mode = blob['mode'] as String?;
+        try {
+          final hasKey = await _channel.invokeMethod<bool>(
+                'hasBiometricKey',
+                {if (mode != null && mode.isNotEmpty) 'mode': mode},
+              ) ??
+              false;
+          if (!hasKey) {
+            await _keyStore.clearBiometric();
+            return false;
+          }
+        } catch (_) {}
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
-    return true;
   }
 
-  /// Enables biometric unlock by wrapping the active session's MEK under a biometric-gated key.
-  Future<BiometricOutcome> enable(VaultSession session) async {
+  /// Enables biometric or device credential unlock by wrapping the active session's MEK.
+  Future<BiometricOutcome> enable(
+    VaultSession session, {
+    bool preferDeviceCredential = false,
+  }) async {
     final mek = session.exportMasterKeyCopy();
     try {
-      if (Platform.isAndroid) {
+      if (_isAndroid) {
         final result = await _channel.invokeMapMethod<String, dynamic>(
           'enrollBiometric',
-          {'mek': mek},
+          {
+            'mek': mek,
+            if (preferDeviceCredential) 'mode': 'cred_timed',
+          },
         );
         if (result == null) {
           return BiometricOutcome.fail('Biometric setup was cancelled.');
         }
+        final iv = result['iv'];
+        final cipherText = result['cipherText'];
+        final mode = (result['mode'] as String?) ?? 'strong_crypto';
+        if (iv is! String || iv.isEmpty || cipherText is! String || cipherText.isEmpty) {
+          return BiometricOutcome.fail('Could not enable biometric unlock.');
+        }
         await _keyStore.saveBiometricBlob({
           'platform': 'android',
-          'iv': result['iv'],
-          'cipherText': result['cipherText'],
+          'mode': mode,
+          'iv': iv,
+          'cipherText': cipherText,
         });
         return BiometricOutcome.ok();
       }
 
-      if (Platform.isWindows) {
+      if (_isWindows) {
         final ok = await _localAuth.authenticate(
           localizedReason: 'Verify Windows Hello to enable quick unlock for MEMOIR',
           biometricOnly: false,
@@ -163,6 +200,9 @@ class BiometricService {
 
       return BiometricOutcome.fail('Biometrics are not supported on this platform.');
     } on PlatformException catch (e) {
+      if (e.code == 'CANCELLED') {
+        return BiometricOutcome.fail('Biometric setup was cancelled.');
+      }
       return BiometricOutcome.fail(
         e.message ?? 'Could not enable biometric unlock.',
       );
@@ -174,42 +214,78 @@ class BiometricService {
   /// Disables biometric unlock and deletes all biometric key wrappers immediately.
   Future<void> disable() async {
     await _keyStore.clearBiometric();
-    await _secureStorage.delete(key: _winBioKekKey);
-    if (Platform.isAndroid) {
+    if (_isWindows) {
+      try {
+        await _secureStorage.delete(key: _winBioKekKey);
+      } catch (_) {}
+    }
+    if (_isAndroid) {
       try {
         await _channel.invokeMethod<void>('clearBiometricKey');
       } catch (_) {}
     }
   }
 
-  /// Authenticates via biometrics and cryptographically unwraps the MEK into a [VaultSession].
+  /// Authenticates via biometrics or device credentials and unwraps the MEK into a [VaultSession].
   Future<BiometricOutcome> unlock() async {
-    final blob = await _keyStore.loadBiometricBlob();
-    if (blob == null) {
-      return BiometricOutcome.fail('Biometric unlock is not configured.');
-    }
-
     try {
-      if (Platform.isAndroid && blob['platform'] == 'android') {
-        final mekList = await _channel.invokeMethod<Uint8List>(
+      final blob = await _keyStore.loadBiometricBlob();
+      if (blob == null) {
+        await _keyStore.clearBiometric();
+        return BiometricOutcome.fail(
+          'Biometric unlock is not configured. Please unlock with your password.',
+          invalidated: true,
+        );
+      }
+
+      if (_isAndroid && blob['platform'] == 'android') {
+        final iv = blob['iv'];
+        final cipherText = blob['cipherText'];
+        final mode = blob['mode'];
+        if (iv is! String || iv.isEmpty || cipherText is! String || cipherText.isEmpty) {
+          await disable();
+          return BiometricOutcome.fail(
+            'Stored biometric key data is invalid. Please unlock with your password and re-enable.',
+            invalidated: true,
+          );
+        }
+
+        final rawMek = await _channel.invokeMethod<Object?>(
           'unlockWithBiometric',
           {
-            'iv': blob['iv'],
-            'cipherText': blob['cipherText'],
+            'iv': iv,
+            'cipherText': cipherText,
+            if (mode is String && mode.isNotEmpty) 'mode': mode,
           },
         );
-        if (mekList == null) {
+        if (rawMek == null) {
           return BiometricOutcome.fail('Biometric authentication was cancelled.');
+        }
+        final Uint8List mekList;
+        if (rawMek is Uint8List) {
+          mekList = rawMek;
+        } else if (rawMek is List) {
+          mekList = Uint8List.fromList(rawMek.cast<int>());
+        } else {
+          return BiometricOutcome.fail(
+            'Biometric unlock failed. Please unlock with your password.',
+          );
         }
         try {
           final session = await _crypto.createSessionFromMek(mekList);
           return BiometricOutcome.ok(session);
         } finally {
-          mekList.fillRange(0, mekList.length, 0);
+          // On Android release builds, StandardMessageCodec decodes ByteArray into
+          // an _UnmodifiableUint8ArrayView; only wipe if the buffer is mutable.
+          try {
+            mekList.fillRange(0, mekList.length, 0);
+          } on UnsupportedError {
+            // Unmodifiable view from platform codec cannot be mutated in Dart.
+          }
         }
       }
 
-      if (Platform.isWindows && blob['platform'] == 'windows') {
+      if (_isWindows && blob['platform'] == 'windows') {
         final ok = await _localAuth.authenticate(
           localizedReason: 'Unlock MEMOIR with Windows Hello',
           biometricOnly: false,
@@ -251,16 +327,24 @@ class BiometricService {
       if (e.code == 'KEY_INVALIDATED') {
         await disable();
         return BiometricOutcome.fail(
-          'Biometrics changed on this device. Please unlock with your password and re-enable.',
+          'Biometrics or device lock changed on this device. Please unlock with your password and re-enable.',
           invalidated: true,
         );
       }
       if (e.code == 'CANCELLED') {
         return BiometricOutcome.fail('Authentication cancelled.');
       }
+      if (e.code == 'UNAVAILABLE') {
+        return BiometricOutcome.fail(
+          e.message ?? 'Biometrics or device lock are unavailable. Unlock with your password.',
+        );
+      }
       return BiometricOutcome.fail(
         e.message ?? 'Biometric unlock failed. Use your password instead.',
       );
+    } on VaultCryptoException catch (e) {
+      await disable();
+      return BiometricOutcome.fail(e.message, invalidated: true);
     } catch (_) {
       return BiometricOutcome.fail(
         'Biometric unlock failed. Please unlock with your password.',
@@ -270,7 +354,7 @@ class BiometricService {
 
   /// Enables or disables Android FLAG_SECURE so app switcher thumbnails and screenshots are blocked.
   Future<void> setAndroidScreenPrivacy(bool enabled) async {
-    if (!Platform.isAndroid) return;
+    if (!_isAndroid) return;
     try {
       await _channel.invokeMethod<void>('setScreenSecurity', {'enabled': enabled});
     } catch (_) {}

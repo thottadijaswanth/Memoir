@@ -340,7 +340,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   subtitle: Text(
                     Platform.isWindows
                         ? 'Authorizes releasing a DPAPI-protected master key wrapper'
-                        : 'Hardware-gated via Android Keystore CryptoObject',
+                        : 'Hardware-gated via Android Keystore (biometrics & device lock)',
                     style: MemoirTypography.sans(
                       color: colors.mutedText,
                       size: 12.5,

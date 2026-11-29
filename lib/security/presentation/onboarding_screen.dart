@@ -608,7 +608,7 @@ IMPORTANT:
         : 'Enable biometric unlock?';
     final subtitle = Platform.isWindows
         ? 'Use Windows Hello for quick daily access while keeping your password and recovery key intact.'
-        : 'Use fingerprint or strong device biometrics to unwrap your vault key without typing your password every time.';
+        : 'Use fingerprint, biometrics, or your device lock to unwrap your vault key without typing your password every time.';
 
     return Column(
       key: const ValueKey('onboarding_biometrics'),

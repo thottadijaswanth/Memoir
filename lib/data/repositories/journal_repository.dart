@@ -160,6 +160,17 @@ class JournalRepository {
   Future<void> softDeleteEntry(String id) async {
     final existing = await getEntryById(id);
     if (existing == null) return;
+    if (existing.isDeleted) {
+      // Idempotent guard: never create duplicates or re-bump already-deleted rows.
+      if (existing.syncState != EntrySyncState.synced) {
+        await _enqueueSyncLocked(
+          entityType: 'entry',
+          entityId: id,
+          operation: 'delete',
+        );
+      }
+      return;
+    }
     final now = DateTime.now().toUtc();
     final deleted = existing.copyWith(
       isDeleted: true,
@@ -170,6 +181,9 @@ class JournalRepository {
     );
     await _db.transaction(() async {
       await _db.into(_db.entries).insertOnConflictUpdate(_toCompanion(deleted));
+      await (_db.delete(_db.syncConflicts)
+            ..where((t) => t.entryId.equals(id)))
+          .go();
       await _enqueueSyncLocked(
         entityType: 'entry',
         entityId: id,
@@ -180,7 +194,7 @@ class JournalRepository {
 
   Future<void> restoreDeletedEntry(String id) async {
     final existing = await getEntryById(id);
-    if (existing == null) return;
+    if (existing == null || !existing.isDeleted) return;
     final now = DateTime.now().toUtc();
     final restored = existing.copyWith(
       isDeleted: false,
@@ -190,6 +204,12 @@ class JournalRepository {
       syncState: EntrySyncState.pending,
     );
     await _db.transaction(() async {
+      await (_db.delete(_db.deletionTombstones)
+            ..where((t) => t.id.equals('entry:$id')))
+          .go();
+      await (_db.delete(_db.syncConflicts)
+            ..where((t) => t.entryId.equals(id)))
+          .go();
       await _db.into(_db.entries).insertOnConflictUpdate(_toCompanion(restored));
       await _enqueueSyncLocked(
         entityType: 'entry',
@@ -200,20 +220,178 @@ class JournalRepository {
   }
 
   Future<void> permanentlyDeleteEntry(String id) async {
+    final now = DateTime.now().toUtc();
+    await _db.transaction(() async {
+      await _permanentlyDeleteEntryInTx(id, now);
+    });
+  }
+
+  Future<int> emptyTrash() async {
+    final trashed = await (_db.select(_db.entries)
+          ..where((t) => t.isDeleted.equals(true)))
+        .get();
+    if (trashed.isEmpty) return 0;
+    final now = DateTime.now().toUtc();
+    await _db.transaction(() async {
+      for (final row in trashed) {
+        await _permanentlyDeleteEntryInTx(row.id, now);
+      }
+    });
+    return trashed.length;
+  }
+
+  Future<void> _permanentlyDeleteEntryInTx(String id, DateTime deletedAtUtc) async {
+    // Mark attachments deleted and enqueue their remote cleanup before removing entry row.
+    final entryAtts = await (_db.select(_db.attachments)
+          ..where((t) => t.entryId.equals(id)))
+        .get();
+    for (final att in entryAtts) {
+      if (!att.isDeleted) {
+        await (_db.update(_db.attachments)..where((t) => t.id.equals(att.id)))
+            .write(const AttachmentsCompanion(isDeleted: Value(true)));
+      }
+      await _enqueueSyncLocked(
+        entityType: 'attachment',
+        entityId: att.id,
+        operation: 'delete',
+      );
+    }
+
     await (_db.delete(_db.entries)..where((t) => t.id.equals(id))).go();
-    await (_db.delete(_db.syncQueueItems)
-          ..where((t) => t.entityId.equals(id)))
+    await (_db.delete(_db.syncConflicts)..where((t) => t.entryId.equals(id)))
         .go();
+    // Remove any stale 'entry' queue item so a permanently deleted entry is never uploaded.
+    await (_db.delete(_db.syncQueueItems)
+          ..where(
+            (t) => t.entityType.equals('entry') & t.entityId.equals(id),
+          ))
+        .go();
+
+    await _db.into(_db.deletionTombstones).insertOnConflictUpdate(
+      DeletionTombstonesCompanion(
+        id: Value('entry:$id'),
+        entityType: const Value('entry'),
+        entityId: Value(id),
+        deletedAtUtc: Value(deletedAtUtc.toUtc()),
+        syncedToCloud: const Value(false),
+      ),
+    );
+    await _enqueueSyncLocked(
+      entityType: 'entry_tombstone',
+      entityId: id,
+      operation: 'delete',
+    );
+  }
+
+  Future<DeletionTombstone?> getTombstone(
+    String entityType,
+    String entityId,
+  ) async {
+    return (_db.select(_db.deletionTombstones)
+          ..where((t) => t.id.equals('$entityType:$entityId')))
+        .getSingleOrNull();
+  }
+
+  Future<List<DeletionTombstone>> getAllTombstones() {
+    return _db.select(_db.deletionTombstones).get();
+  }
+
+  Future<void> markTombstoneSynced({
+    required String entityType,
+    required String entityId,
+    required String cloudFileId,
+  }) async {
+    await (_db.update(_db.deletionTombstones)
+          ..where((t) => t.id.equals('$entityType:$entityId')))
+        .write(
+      DeletionTombstonesCompanion(
+        cloudFileId: Value(cloudFileId),
+        syncedToCloud: const Value(true),
+      ),
+    );
+  }
+
+  /// Applies a verified remote permanent-deletion tombstone without resurrecting records.
+  Future<bool> applyRemoteTombstone({
+    required String entityType,
+    required String entityId,
+    required DateTime deletedAtUtc,
+    String? cloudFileId,
+  }) async {
+    final normalizedDeleted = deletedAtUtc.toUtc();
+    return _db.transaction(() async {
+      final existingTomb = await getTombstone(entityType, entityId);
+      if (existingTomb != null &&
+          existingTomb.deletedAtUtc.toUtc().isAfter(normalizedDeleted)) {
+        return false;
+      }
+
+      var changed = false;
+      if (entityType == 'entry') {
+        final local = await getEntryById(entityId);
+        if (local != null && !local.updatedAtUtc.isAfter(normalizedDeleted)) {
+          final entryAtts = await (_db.select(_db.attachments)
+                ..where((t) => t.entryId.equals(entityId)))
+              .get();
+          for (final att in entryAtts) {
+            await (_db.update(_db.attachments)
+                  ..where((t) => t.id.equals(att.id)))
+                .write(const AttachmentsCompanion(isDeleted: Value(true)));
+          }
+          await (_db.delete(_db.entries)
+                ..where((t) => t.id.equals(entityId)))
+              .go();
+          await (_db.delete(_db.syncConflicts)
+                ..where((t) => t.entryId.equals(entityId)))
+              .go();
+          await (_db.delete(_db.syncQueueItems)
+                ..where(
+                  (t) =>
+                      t.entityType.equals('entry') & t.entityId.equals(entityId),
+                ))
+              .go();
+          changed = true;
+        }
+      }
+
+      await _db.into(_db.deletionTombstones).insertOnConflictUpdate(
+        DeletionTombstonesCompanion(
+          id: Value('$entityType:$entityId'),
+          entityType: Value(entityType),
+          entityId: Value(entityId),
+          deletedAtUtc: Value(normalizedDeleted),
+          cloudFileId: Value(cloudFileId),
+          syncedToCloud: Value(cloudFileId != null),
+        ),
+      );
+      return changed;
+    });
   }
 
   Future<void> applySyncedRemoteEntry(JournalEntry remote) async {
+    final tomb = await getTombstone('entry', remote.id);
+    if (tomb != null &&
+        !remote.updatedAtUtc.toUtc().isAfter(tomb.deletedAtUtc.toUtc())) {
+      return;
+    }
+    final local = await getEntryById(remote.id);
+    if (local != null &&
+        local.isDeleted &&
+        local.updatedAtUtc.isAfter(remote.updatedAtUtc)) {
+      return;
+    }
     await _db.into(_db.entries).insertOnConflictUpdate(
       _toCompanion(remote.copyWith(syncState: EntrySyncState.synced)),
     );
   }
 
-  /// Imports an entry from a backup without destroying newer local data.
+  /// Imports an entry from a backup without destroying newer local data or resurrecting tombstones.
   Future<bool> importBackupEntry(JournalEntry imported) async {
+    final tomb = await getTombstone('entry', imported.id);
+    if (tomb != null &&
+        !imported.updatedAtUtc.toUtc().isAfter(tomb.deletedAtUtc.toUtc())) {
+      return false;
+    }
     final existing = await getEntryById(imported.id);
     if (existing != null) {
       if (existing.updatedAtUtc.isAfter(imported.updatedAtUtc) ||

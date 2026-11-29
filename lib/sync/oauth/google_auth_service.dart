@@ -305,10 +305,7 @@ class PlatformGoogleAuthService implements GoogleAuthService {
         );
       }
 
-      final request = await server.first.timeout(
-        const Duration(minutes: 3),
-        onTimeout: () => throw TimeoutException('Google sign-in timed out.'),
-      );
+      final request = await _waitForOAuthCallback(server);
 
       final params = request.uri.queryParameters;
       final error = params['error'];
@@ -319,9 +316,9 @@ class PlatformGoogleAuthService implements GoogleAuthService {
       request.response.headers.contentType = ContentType.html;
       request.response.write(
         error != null
-            ? '<html><body style="font-family:sans-serif;background:#171918;color:#f0eee9;padding:48px;">'
+            ? '<html><body style="font-family:sans-serif;background:#12171B;color:#F7FBFD;padding:48px;">'
                 '<h2>Sign-in cancelled</h2><p>You can close this browser tab and return to MEMOIR.</p></body></html>'
-            : '<html><body style="font-family:sans-serif;background:#171918;color:#f0eee9;padding:48px;">'
+            : '<html><body style="font-family:sans-serif;background:#12171B;color:#F7FBFD;padding:48px;">'
                 '<h2>MEMOIR connected</h2><p>You can close this browser tab and return to MEMOIR.</p></body></html>',
       );
       await request.response.close();
@@ -353,9 +350,19 @@ class PlatformGoogleAuthService implements GoogleAuthService {
       );
 
       if (tokenResponse.statusCode != 200) {
-        throw const OAuthConfigurationException(
-          'Failed to exchange Google authorization code.',
-        );
+        String detail = 'Failed to exchange Google authorization code.';
+        try {
+          final errJson =
+              jsonDecode(tokenResponse.body) as Map<String, dynamic>;
+          final errCode = errJson['error'] as String?;
+          final errDesc = errJson['error_description'] as String?;
+          if (errDesc != null && errDesc.isNotEmpty) {
+            detail = 'Google OAuth error ($errCode): $errDesc';
+          } else if (errCode != null && errCode.isNotEmpty) {
+            detail = 'Google OAuth error: $errCode';
+          }
+        } catch (_) {}
+        throw OAuthConfigurationException(detail);
       }
 
       final tokenJson = jsonDecode(tokenResponse.body) as Map<String, dynamic>;
@@ -443,6 +450,23 @@ class PlatformGoogleAuthService implements GoogleAuthService {
           .toIso8601String(),
     });
     return nextAccess;
+  }
+
+  Future<HttpRequest> _waitForOAuthCallback(HttpServer server) async {
+    return () async {
+      await for (final req in server) {
+        if (req.uri.path == '/oauth2callback') {
+          return req;
+        }
+        req.response.statusCode = HttpStatus.notFound;
+        await req.response.close();
+      }
+      throw TimeoutException('OAuth loopback server closed before callback.');
+    }()
+        .timeout(
+          const Duration(minutes: 3),
+          onTimeout: () => throw TimeoutException('Google sign-in timed out.'),
+        );
   }
 
   String _generateCodeVerifier({int length = 64}) {

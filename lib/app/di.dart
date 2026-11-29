@@ -420,8 +420,16 @@ class SyncController extends Notifier<SyncStatusState> {
 
     final newSession = linked.session;
     try {
-      // Snapshot local entries & decrypted attachment bytes under oldSession before closing DB.
+      // Snapshot local entries, goals, occasions & decrypted attachment bytes under oldSession before closing DB.
       final localEntries = await oldJournalRepo.getAllEntries(includeDeleted: true);
+      final oldGoalRepo = ref.read(goalRepositoryProvider);
+      final oldOccRepo = ref.read(occasionRepositoryProvider);
+      final localGoals = oldGoalRepo != null
+          ? await oldGoalRepo.getAllGoals(includeDeleted: true)
+          : const <GoalItem>[];
+      final localOccasions = oldOccRepo != null
+          ? await oldOccRepo.getAllOccasions(includeDeleted: true)
+          : const <OccasionItem>[];
       final localAttachments =
           await oldAttRepo.getAllAttachments(includeDeleted: true);
       final decryptedAttBytes = <String, Uint8List>{};
@@ -457,6 +465,8 @@ class SyncController extends Notifier<SyncStatusState> {
         final newJournalRepo = JournalRepository(newDb);
         final newAttRepo = AttachmentRepository(newDb, crypto, newJournalRepo);
         final newSettingsRepo = SettingsRepository(newDb);
+        final newGoalRepo = GoalRepository(newDb);
+        final newOccRepo = OccasionRepository(newDb);
 
         await newSettingsRepo.save(
           currentSettings.copyWith(clearLastSyncError: true),
@@ -468,6 +478,33 @@ class SyncController extends Notifier<SyncStatusState> {
               clearBaseCloudRevision: true,
               syncState: EntrySyncState.pending,
             ),
+          );
+        }
+
+        for (final goal in localGoals) {
+          await newGoalRepo.createOrUpdateGoal(
+            id: goal.id,
+            title: goal.title,
+            description: goal.description,
+            startDate: goal.startDate,
+            targetDate: goal.targetDate,
+            progressPercent: goal.progressPercent,
+            milestones: goal.milestones,
+            status: goal.status,
+            reminderEnabled: goal.reminderEnabled,
+          );
+        }
+
+        for (final occ in localOccasions) {
+          await newOccRepo.createOrUpdateOccasion(
+            id: occ.id,
+            name: occ.name,
+            occasionDate: occ.occasionDate,
+            occasionType: occ.occasionType,
+            description: occ.description,
+            recurrence: occ.recurrence,
+            reminderEnabled: occ.reminderEnabled,
+            reminderDaysBefore: occ.reminderDaysBefore,
           );
         }
 

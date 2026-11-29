@@ -590,7 +590,7 @@ void main() {
     expect(find.text('Agenda'), findsOneWidget);
     await tester.tap(find.text('Agenda'));
     await tester.pumpAndSettle();
-    expect(find.text('UPCOMING OCCASIONS'), findsOneWidget);
+    expect(find.text('Chronological Agenda'), findsOneWidget);
     expect(find.text('Release Anniversary'), findsOneWidget);
   });
 }

@@ -336,7 +336,9 @@ class _OccasionCard extends StatelessWidget {
                           child: Text(
                             occasion.occasionType.label,
                             style: MemoirTypography.sans(
-                              color: colors.accent,
+                              color: colors.isDark
+                                  ? colors.accent
+                                  : colors.primaryText,
                               size: 11,
                               weight: 600,
                             ),

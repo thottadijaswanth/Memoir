@@ -129,88 +129,172 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
       );
     }
 
-    final horizontalPad = MemoirLayout.isMobile(context) ? 20.0 : 28.0;
+    final isMobile = MemoirLayout.isMobile(context);
+    final horizontalPad = isMobile ? 20.0 : 28.0;
 
     return Column(
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(horizontalPad, 20, horizontalPad, 10),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPad,
+            isMobile ? 16 : 20,
+            horizontalPad,
+            10,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Your Entries',
-                          style: MemoirTypography.serif(
-                            color: colors.primaryText,
-                            size: 27,
-                            weight: 500,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Chronological pages across reflections, milestones, and goals.',
-                          style: MemoirTypography.sans(
-                            color: colors.secondaryText,
-                            size: 13.5,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'Your Entries',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: MemoirTypography.serif(
+                        color: colors.primaryText,
+                        size: isMobile ? 25 : 27,
+                        weight: 500,
+                      ),
                     ),
                   ),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const GoalsScreen(),
-                          ),
+                  const SizedBox(width: 8),
+                  if (!isMobile) ...[
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const GoalsScreen(),
                         ),
-                        icon: const Icon(LucideIcons300.target, size: 14),
-                        label: const Text('Goals'),
                       ),
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const OccasionsScreen(),
-                          ),
+                      icon: const Icon(LucideIcons300.target, size: 14),
+                      label: const Text('Goals'),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const OccasionsScreen(),
                         ),
-                        icon: const Icon(LucideIcons300.sparkles, size: 14),
-                        label: const Text('Occasions'),
                       ),
-                      if (deletedEntries.isNotEmpty)
-                        TextButton.icon(
-                          onPressed: () =>
-                              _showDeletedSheet(context, deletedEntries),
-                          icon: Icon(
-                            LucideIcons300.trash2,
-                            size: 15,
-                            color: colors.mutedText,
+                      icon: const Icon(LucideIcons300.sparkles, size: 14),
+                      label: const Text('Occasions'),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  IconButton(
+                    tooltip: 'New entry',
+                    onPressed: widget.onWriteNew,
+                    icon: Icon(
+                      LucideIcons300.penLine,
+                      size: 19,
+                      color: colors.isDark ? colors.accent : colors.primaryText,
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'More options',
+                    icon: Icon(
+                      LucideIcons300.ellipsisVertical,
+                      size: 19,
+                      color: colors.secondaryText,
+                    ),
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'goals':
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const GoalsScreen(),
+                            ),
+                          );
+                        case 'occasions':
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const OccasionsScreen(),
+                            ),
+                          );
+                        case 'trash':
+                          _showDeletedSheet(context);
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      if (isMobile) ...[
+                        const PopupMenuItem(
+                          value: 'goals',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons300.target, size: 16),
+                              SizedBox(width: 10),
+                              Text('Goals'),
+                            ],
                           ),
-                          label: Text('Trash (${deletedEntries.length})'),
                         ),
-                      IconButton(
-                        tooltip: 'New entry',
-                        onPressed: widget.onWriteNew,
-                        icon: Icon(
-                          LucideIcons300.penLine,
-                          size: 19,
-                          color: colors.accent,
+                        const PopupMenuItem(
+                          value: 'occasions',
+                          child: Row(
+                            children: [
+                              Icon(LucideIcons300.sparkles, size: 16),
+                              SizedBox(width: 10),
+                              Text('Occasions'),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuDivider(),
+                      ],
+                      PopupMenuItem(
+                        value: 'trash',
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons300.trash2, size: 16),
+                            const SizedBox(width: 10),
+                            Text(
+                              deletedEntries.isEmpty
+                                  ? 'Trash'
+                                  : 'Trash (${deletedEntries.length})',
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
                 ],
               ),
+              const SizedBox(height: 4),
+              Text(
+                'Chronological pages across reflections, milestones, and goals.',
+                style: MemoirTypography.sans(
+                  color: colors.secondaryText,
+                  size: 13.5,
+                ),
+              ),
+              if (isMobile) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    EditorialChip(
+                      label: 'Goals',
+                      icon: LucideIcons300.target,
+                      compact: true,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const GoalsScreen(),
+                        ),
+                      ),
+                    ),
+                    EditorialChip(
+                      label: 'Occasions',
+                      icon: LucideIcons300.sparkles,
+                      compact: true,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const OccasionsScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _searchController,
@@ -388,85 +472,204 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     );
   }
 
-  void _showDeletedSheet(BuildContext context, List<JournalEntry> deleted) {
+  void _showDeletedSheet(BuildContext context) {
     final colors = context.memoirColors;
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: colors.surface,
-      builder: (ctx) => SafeArea(
+      builder: (_) => const _TrashBottomSheet(),
+    );
+  }
+}
+
+class _TrashBottomSheet extends ConsumerWidget {
+  const _TrashBottomSheet();
+
+  Future<void> _confirmPermanentDelete(
+    BuildContext context,
+    WidgetRef ref,
+    JournalEntry entry,
+  ) async {
+    final colors = context.memoirColors;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete permanently?'),
+        content: Text(
+          '"${entry.displayTitle}" will be permanently removed from this device and synced cloud storage.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete forever'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ref.read(journalRepositoryProvider)?.permanentlyDeleteEntry(entry.id);
+    ref.read(syncControllerProvider.notifier).scheduleDebouncedSync();
+  }
+
+  Future<void> _confirmEmptyTrash(
+    BuildContext context,
+    WidgetRef ref,
+    int count,
+  ) async {
+    final colors = context.memoirColors;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Empty Trash?'),
+        content: Text(
+          'Permanently delete all $count ${count == 1 ? 'entry' : 'entries'} in Trash? This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Empty Trash'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ref.read(journalRepositoryProvider)?.emptyTrash();
+    ref.read(syncControllerProvider.notifier).scheduleDebouncedSync();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.memoirColors;
+    final rawDeleted =
+        ref.watch(deletedEntriesProvider).value ?? const <JournalEntry>[];
+    final seenIds = <String>{};
+    final deleted = [
+      for (final item in rawDeleted)
+        if (seenIds.add(item.id)) item,
+    ];
+
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Recently Deleted',
-                style: MemoirTypography.serif(
-                  color: colors.primaryText,
-                  size: 20,
-                  weight: 500,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Trash',
+                      style: MemoirTypography.serif(
+                        color: colors.primaryText,
+                        size: 21,
+                        weight: 500,
+                      ),
+                    ),
+                  ),
+                  if (deleted.isNotEmpty)
+                    TextButton(
+                      onPressed: () =>
+                          _confirmEmptyTrash(context, ref, deleted.length),
+                      style: TextButton.styleFrom(
+                        foregroundColor: colors.error,
+                      ),
+                      child: const Text('Empty Trash'),
+                    ),
+                ],
               ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: deleted.length,
-                  separatorBuilder: (_, _) => const MemoirDivider(opacity: 0.4),
-                  itemBuilder: (_, idx) {
-                    final e = deleted[idx];
-                    return ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        e.displayTitle,
-                        style: MemoirTypography.serif(
-                          color: colors.primaryText,
-                          size: 16,
-                        ),
-                      ),
-                      subtitle: Text(
-                        MemoirDateFormats.monthDayYear(
-                          MemoirDateFormats.fromDayKey(e.entryDate),
-                        ),
-                        style: MemoirTypography.sans(
-                          color: colors.mutedText,
-                          size: 12,
-                        ),
-                      ),
-                      trailing: Wrap(
-                        spacing: 6,
-                        children: [
-                          TextButton(
-                            onPressed: () async {
-                              await ref
-                                  .read(journalRepositoryProvider)
-                                  ?.restoreDeletedEntry(e.id);
-                              ref
-                                  .read(syncControllerProvider.notifier)
-                                  .scheduleDebouncedSync();
-                            },
-                            child: const Text('Restore'),
+              const SizedBox(height: 10),
+              if (deleted.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    'Trash is empty.',
+                    style: MemoirTypography.sans(
+                      color: colors.mutedText,
+                      size: 14,
+                    ),
+                  ),
+                )
+              else
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: deleted.length,
+                    separatorBuilder: (_, _) =>
+                        const MemoirDivider(opacity: 0.4),
+                    itemBuilder: (_, idx) {
+                      final e = deleted[idx];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          e.displayTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MemoirTypography.serif(
+                            color: colors.primaryText,
+                            size: 16,
                           ),
-                          IconButton(
-                            tooltip: 'Delete permanently',
-                            onPressed: () async {
-                              await ref
-                                  .read(journalRepositoryProvider)
-                                  ?.permanentlyDeleteEntry(e.id);
-                            },
-                            icon: Icon(
-                              LucideIcons300.trash2,
-                              size: 16,
-                              color: colors.error,
+                        ),
+                        subtitle: Text(
+                          MemoirDateFormats.monthDayYear(
+                            MemoirDateFormats.fromDayKey(e.entryDate),
+                          ),
+                          style: MemoirTypography.sans(
+                            color: colors.mutedText,
+                            size: 12,
+                          ),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              onPressed: () async {
+                                await ref
+                                    .read(journalRepositoryProvider)
+                                    ?.restoreDeletedEntry(e.id);
+                                ref
+                                    .read(syncControllerProvider.notifier)
+                                    .scheduleDebouncedSync();
+                              },
+                              child: const Text('Restore'),
                             ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                            IconButton(
+                              tooltip: 'Delete permanently',
+                              onPressed: () =>
+                                  _confirmPermanentDelete(context, ref, e),
+                              icon: Icon(
+                                LucideIcons300.trash2,
+                                size: 16,
+                                color: colors.error,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -610,7 +813,9 @@ class _TimelineList extends StatelessWidget {
                               child: Text(
                                 tag,
                                 style: MemoirTypography.sans(
-                                  color: colors.accent,
+                                  color: colors.isDark
+                                      ? colors.accent
+                                      : colors.primaryText,
                                   size: 10.5,
                                   weight: 600,
                                 ),
@@ -765,7 +970,9 @@ class _DesktopEntryReaderState extends ConsumerState<_DesktopEntryReader> {
                       Text(
                         widget.entry.mood!.label,
                         style: MemoirTypography.sans(
-                          color: colors.accent,
+                          color: colors.isDark
+                              ? colors.accent
+                              : colors.primaryText,
                           size: 12.5,
                           weight: 500,
                         ),

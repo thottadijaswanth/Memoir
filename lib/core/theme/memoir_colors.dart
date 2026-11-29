@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Semantic color tokens for MEMOIR 2.0's Editorial Design System:
-/// Warm ivory & parchment light theme + nocturnal ink dark theme,
-/// paired with deep burgundy and muted bronze accents.
+/// Semantic color tokens for MEMOIR 2.0's Blue-Grey Editorial Design System:
+/// - Pale background: #F7FBFD
+/// - Light blue:      #D6E6EF
+/// - Muted blue:      #7FA6B8
+/// - Deep blue-grey:  #2A3E4B
+/// Paired with a comfortable nocturnal slate dark mode.
 @immutable
 class MemoirColors extends ThemeExtension<MemoirColors> {
   const MemoirColors({
@@ -34,12 +37,12 @@ class MemoirColors extends ThemeExtension<MemoirColors> {
   final Color secondaryText;
   final Color mutedText;
 
-  /// Deep editorial burgundy accent (crimson-wine on light ivory, luminous rose-burgundy on dark ink).
+  /// Muted blue accent (#7FA6B8) for interactive accents, progress fills, and borders.
   final Color accent;
   final Color accentSubtle;
   final Color onAccent;
 
-  /// Muted antique bronze secondary accent for literary flourishes, dates, and milestones.
+  /// Deep editorial contrast secondary accent (#2A3E4B light, #D6E6EF dark).
   final Color bronze;
   final Color bronzeSubtle;
 
@@ -53,46 +56,46 @@ class MemoirColors extends ThemeExtension<MemoirColors> {
   final bool isDark;
 
   static const dark = MemoirColors(
-    background: Color(0xFF141211),
-    surface: Color(0xFF1D1918),
-    elevatedSurface: Color(0xFF26211F),
-    primaryText: Color(0xFFF3ECE1),
-    secondaryText: Color(0xFFC2B9AB),
-    mutedText: Color(0xFF8C8276),
-    accent: Color(0xFFC97887),
-    accentSubtle: Color(0x28C97887),
-    onAccent: Color(0xFF1A1113),
-    bronze: Color(0xFFC4A272),
-    bronzeSubtle: Color(0x24C4A272),
-    divider: Color(0xFF352F2C),
-    cardBorder: Color(0xFF312B28),
+    background: Color(0xFF12171B),
+    surface: Color(0xFF192127),
+    elevatedSurface: Color(0xFF212C34),
+    primaryText: Color(0xFFF7FBFD),
+    secondaryText: Color(0xFFC7D9E4),
+    mutedText: Color(0xFF8AA2B1),
+    accent: Color(0xFF7FA6B8),
+    accentSubtle: Color(0x287FA6B8),
+    onAccent: Color(0xFF12171B),
+    bronze: Color(0xFFD6E6EF),
+    bronzeSubtle: Color(0x22D6E6EF),
+    divider: Color(0xFF2A3E4B),
+    cardBorder: Color(0xFF2A3E4B),
     cardShadow: Color(0x40000000),
-    error: Color(0xFFD47B7B),
-    success: Color(0xFF7FA384),
-    warning: Color(0xFFCFA668),
-    selection: Color(0x38C97887),
+    error: Color(0xFFD98282),
+    success: Color(0xFF7FB09B),
+    warning: Color(0xFFD0AC72),
+    selection: Color(0x387FA6B8),
     isDark: true,
   );
 
   static const light = MemoirColors(
-    background: Color(0xFFF6F1E7),
-    surface: Color(0xFFFDFBF6),
-    elevatedSurface: Color(0xFFEDE6D8),
-    primaryText: Color(0xFF26201D),
-    secondaryText: Color(0xFF5D534B),
-    mutedText: Color(0xFF887C71),
-    accent: Color(0xFF6E2233),
-    accentSubtle: Color(0x176E2233),
-    onAccent: Color(0xFFFDFBF6),
-    bronze: Color(0xFF966F42),
-    bronzeSubtle: Color(0x1A966F42),
-    divider: Color(0xFFDFD7C8),
-    cardBorder: Color(0xFFE3DAC9),
-    cardShadow: Color(0x1426201D),
-    error: Color(0xFFA84242),
-    success: Color(0xFF476D4D),
-    warning: Color(0xFF9B6F32),
-    selection: Color(0x2E6E2233),
+    background: Color(0xFFF7FBFD),
+    surface: Color(0xFFFFFFFF),
+    elevatedSurface: Color(0xFFD6E6EF),
+    primaryText: Color(0xFF2A3E4B),
+    secondaryText: Color(0xFF475E6C),
+    mutedText: Color(0xFF6B8494),
+    accent: Color(0xFF7FA6B8),
+    accentSubtle: Color(0xFFD6E6EF),
+    onAccent: Color(0xFF2A3E4B),
+    bronze: Color(0xFF2A3E4B),
+    bronzeSubtle: Color(0xFFD6E6EF),
+    divider: Color(0xFFD6E6EF),
+    cardBorder: Color(0xFFD6E6EF),
+    cardShadow: Color(0x122A3E4B),
+    error: Color(0xFFB55353),
+    success: Color(0xFF3E7863),
+    warning: Color(0xFF9C763B),
+    selection: Color(0x457FA6B8),
     isDark: false,
   );
 

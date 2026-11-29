@@ -113,7 +113,7 @@ class EditorialSectionHeader extends StatelessWidget {
               child: Text(
                 actionLabel!,
                 style: MemoirTypography.sans(
-                  color: colors.accent,
+                  color: colors.primaryText,
                   size: 12.5,
                   weight: 600,
                 ),
@@ -207,6 +207,7 @@ class EditorialChip extends StatelessWidget {
     final colors = context.memoirColors;
     final toneColor = useBronze ? colors.bronze : colors.accent;
     final toneBg = useBronze ? colors.bronzeSubtle : colors.accentSubtle;
+    final activeTextColor = colors.isDark ? toneColor : colors.primaryText;
 
     return Material(
       color: selected ? toneBg : colors.surface,
@@ -223,9 +224,9 @@ class EditorialChip extends StatelessWidget {
             borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
             border: Border.all(
               color: selected
-                  ? toneColor.withValues(alpha: 0.7)
+                  ? toneColor.withValues(alpha: 0.85)
                   : colors.cardBorder,
-              width: 0.9,
+              width: selected ? 1.1 : 0.9,
             ),
           ),
           child: Row(
@@ -235,14 +236,14 @@ class EditorialChip extends StatelessWidget {
                 Icon(
                   icon,
                   size: compact ? 12 : 13.5,
-                  color: selected ? toneColor : colors.secondaryText,
+                  color: selected ? activeTextColor : colors.secondaryText,
                 ),
                 SizedBox(width: compact ? 4 : 6),
               ],
               Text(
                 label,
                 style: MemoirTypography.sans(
-                  color: selected ? toneColor : colors.secondaryText,
+                  color: selected ? activeTextColor : colors.secondaryText,
                   size: compact ? 11.5 : 12.5,
                   weight: selected ? 600 : 500,
                 ),

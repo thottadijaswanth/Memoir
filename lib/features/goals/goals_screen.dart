@@ -318,7 +318,7 @@ class _GoalCard extends StatelessWidget {
       case GoalStatus.completed:
         return colors.success;
       case GoalStatus.inProgress:
-        return colors.accent;
+        return colors.isDark ? colors.accent : colors.primaryText;
       case GoalStatus.paused:
         return colors.bronze;
       case GoalStatus.notStarted:

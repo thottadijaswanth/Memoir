@@ -11,12 +11,14 @@ abstract final class MemoirTheme {
 
   static ThemeData _build(MemoirColors colors, Brightness brightness) {
     final textTheme = MemoirTypography.buildTextTheme(colors);
+    final ctaBg = brightness == Brightness.light ? colors.primaryText : colors.accent;
+    final ctaFg = brightness == Brightness.light ? colors.background : colors.onAccent;
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: colors.accent,
       onPrimary: colors.onAccent,
-      secondary: colors.bronze,
-      onSecondary: colors.onAccent,
+      secondary: colors.primaryText,
+      onSecondary: colors.background,
       error: colors.error,
       onError: Colors.white,
       surface: colors.surface,
@@ -101,8 +103,8 @@ abstract final class MemoirTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: colors.accent,
-          foregroundColor: colors.onAccent,
+          backgroundColor: ctaBg,
+          foregroundColor: ctaFg,
           elevation: 0,
           shadowColor: Colors.transparent,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
@@ -110,10 +112,26 @@ abstract final class MemoirTheme {
             borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
           ),
           textStyle: MemoirTypography.sans(
-            color: colors.onAccent,
+            color: ctaFg,
             size: 13.5,
             weight: 600,
             letterSpacing: 0.15,
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: ctaBg,
+          foregroundColor: ctaFg,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
+          ),
+          textStyle: MemoirTypography.sans(
+            color: ctaFg,
+            size: 13.5,
+            weight: 600,
           ),
         ),
       ),
@@ -134,13 +152,13 @@ abstract final class MemoirTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: colors.secondaryText,
+          foregroundColor: colors.primaryText,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
           ),
           textStyle: MemoirTypography.sans(
-            color: colors.secondaryText,
+            color: colors.primaryText,
             size: 13.5,
             weight: 500,
           ),
@@ -150,7 +168,7 @@ abstract final class MemoirTheme {
         style: ButtonStyle(
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.selected)) {
-              return colors.accent;
+              return colors.primaryText;
             }
             return colors.secondaryText;
           }),
@@ -160,13 +178,60 @@ abstract final class MemoirTheme {
             }
             return colors.surface;
           }),
-          side: WidgetStateProperty.all(BorderSide(color: colors.cardBorder)),
+          side: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return BorderSide(color: colors.accent);
+            }
+            return BorderSide(color: colors.cardBorder);
+          }),
           shape: WidgetStateProperty.all(
             RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
             ),
           ),
         ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return brightness == Brightness.light
+                ? colors.primaryText
+                : colors.accent;
+          }
+          return colors.mutedText;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return colors.accentSubtle;
+          }
+          return colors.elevatedSurface.withValues(alpha: 0.65);
+        }),
+        trackOutlineColor: WidgetStateProperty.all(colors.cardBorder),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return colors.accent;
+          return Colors.transparent;
+        }),
+        checkColor: WidgetStateProperty.all(colors.onAccent),
+        side: BorderSide(color: colors.mutedText, width: 1.4),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: colors.accent,
+        inactiveTrackColor: colors.elevatedSurface,
+        thumbColor:
+            brightness == Brightness.light ? colors.primaryText : colors.accent,
+        overlayColor: colors.accent.withValues(alpha: 0.16),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: colors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
+          side: BorderSide(color: colors.cardBorder),
+        ),
+        textStyle: MemoirTypography.sans(color: colors.primaryText, size: 13.5),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: colors.surface,

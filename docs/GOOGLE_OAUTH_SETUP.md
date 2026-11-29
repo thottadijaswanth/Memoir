@@ -20,12 +20,19 @@ Because OAuth 2.0 Client IDs belong to the app publisher's Google Cloud project,
 
 ## Step 3: Create OAuth Client IDs
 ### A. Windows (Desktop App + Loopback PKCE)
-1. Go to **Credentials > Create Credentials > OAuth client ID**.
-2. Application type: **Desktop app**. Name it `MEMOIR Windows`.
-3. Copy the **Client ID** and **Client Secret**.
-4. Pass them at build/run time via `--dart-define` (never commit them to git):
+1. Open the **same** Google Cloud project used for your Android app (e.g., `memoir-516204`) so both Android and Windows share the same `appDataFolder` Drive space.
+2. Go to **Credentials > Create Credentials > OAuth client ID**.
+3. Application type: **Desktop app**. Name it `MEMOIR Windows`.
+4. Copy the **Client ID** and **Client Secret** (Google's OAuth token endpoint expects the Desktop client secret even with PKCE `S256` on installed desktop apps; per RFC 8252 it identifies the public desktop client rather than acting as a confidential server secret).
+5. Pass them at build/run time via `--dart-define` (never commit them to git):
    ```powershell
    flutter run -d windows `
+     --dart-define=MEMOIR_GOOGLE_WINDOWS_CLIENT_ID="YOUR_WINDOWS_CLIENT_ID" `
+     --dart-define=MEMOIR_GOOGLE_WINDOWS_CLIENT_SECRET="YOUR_WINDOWS_CLIENT_SECRET"
+   ```
+   Or for a Windows release build:
+   ```powershell
+   flutter build windows --release `
      --dart-define=MEMOIR_GOOGLE_WINDOWS_CLIENT_ID="YOUR_WINDOWS_CLIENT_ID" `
      --dart-define=MEMOIR_GOOGLE_WINDOWS_CLIENT_SECRET="YOUR_WINDOWS_CLIENT_SECRET"
    ```

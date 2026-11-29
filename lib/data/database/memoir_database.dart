@@ -138,6 +138,18 @@ class Occasions extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+class DeletionTombstones extends Table {
+  TextColumn get id => text()(); // '<entityType>:<entityId>'
+  TextColumn get entityType => text()(); // 'entry' | 'attachment'
+  TextColumn get entityId => text()();
+  DateTimeColumn get deletedAtUtc => dateTime()();
+  TextColumn get cloudFileId => text().nullable()();
+  BoolColumn get syncedToCloud => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     Entries,
@@ -147,6 +159,7 @@ class Occasions extends Table {
     Preferences,
     Goals,
     Occasions,
+    DeletionTombstones,
   ],
 )
 class MemoirDatabase extends _$MemoirDatabase {
@@ -195,7 +208,7 @@ class MemoirDatabase extends _$MemoirDatabase {
       MemoirDatabase._(executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -216,6 +229,9 @@ class MemoirDatabase extends _$MemoirDatabase {
       await customStatement(
         'CREATE INDEX IF NOT EXISTS idx_occasions_date ON occasions(occasion_date);',
       );
+      await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_tombstones_entity ON deletion_tombstones(entity_type, entity_id);',
+      );
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -228,6 +244,12 @@ class MemoirDatabase extends _$MemoirDatabase {
         );
         await customStatement(
           'CREATE INDEX IF NOT EXISTS idx_occasions_date ON occasions(occasion_date);',
+        );
+      }
+      if (from < 3) {
+        await m.createTable(deletionTombstones);
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS idx_tombstones_entity ON deletion_tombstones(entity_type, entity_id);',
         );
       }
     },

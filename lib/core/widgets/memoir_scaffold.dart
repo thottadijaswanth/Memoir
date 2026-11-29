@@ -117,7 +117,9 @@ class _MobileShell extends StatelessWidget {
                 final active = currentTab == tab ||
                     (currentTab == MemoirNavTab.search &&
                         tab == MemoirNavTab.entries);
-                final color = active ? colors.accent : colors.mutedText;
+                final color = active
+                    ? (colors.isDark ? colors.accent : colors.primaryText)
+                    : colors.mutedText;
                 return Expanded(
                   child: InkWell(
                     onTap: () => onSelectTab(tab),
@@ -332,7 +334,9 @@ class _SidebarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.memoirColors;
     final fg = active ? colors.primaryText : colors.mutedText;
-    final iconColor = active ? colors.accent : colors.mutedText;
+    final iconColor = active
+        ? (colors.isDark ? colors.accent : colors.primaryText)
+        : colors.mutedText;
 
     final item = Material(
       color: active ? colors.accentSubtle : Colors.transparent,
@@ -346,7 +350,7 @@ class _SidebarItem extends StatelessWidget {
               ? BoxDecoration(
                   borderRadius: BorderRadius.circular(MemoirLayout.radiusSm),
                   border: Border.all(
-                    color: colors.accent.withValues(alpha: 0.24),
+                    color: colors.accent.withValues(alpha: 0.65),
                     width: 0.9,
                   ),
                 )

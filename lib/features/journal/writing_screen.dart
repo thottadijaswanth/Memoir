@@ -1012,14 +1012,18 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
                       width: 0.9,
                     ),
                   ),
-                  child: Text(
-                    category,
-                    style: MemoirTypography.sans(
-                      color: selected ? colors.accent : colors.secondaryText,
-                      size: 11.5,
-                      weight: selected ? 600 : 400,
+                    child: Text(
+                      category,
+                      style: MemoirTypography.sans(
+                        color: selected
+                            ? (colors.isDark
+                                ? colors.accent
+                                : colors.primaryText)
+                            : colors.secondaryText,
+                        size: 11.5,
+                        weight: selected ? 600 : 400,
+                      ),
                     ),
-                  ),
                 ),
               );
             }),

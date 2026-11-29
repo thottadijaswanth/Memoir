@@ -4914,6 +4914,442 @@ class OccasionsCompanion extends UpdateCompanion<Occasion> {
   }
 }
 
+class $DeletionTombstonesTable extends DeletionTombstones
+    with TableInfo<$DeletionTombstonesTable, DeletionTombstone> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DeletionTombstonesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityTypeMeta = const VerificationMeta(
+    'entityType',
+  );
+  @override
+  late final GeneratedColumn<String> entityType = GeneratedColumn<String>(
+    'entity_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  @override
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deletedAtUtcMeta = const VerificationMeta(
+    'deletedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAtUtc = GeneratedColumn<DateTime>(
+    'deleted_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cloudFileIdMeta = const VerificationMeta(
+    'cloudFileId',
+  );
+  @override
+  late final GeneratedColumn<String> cloudFileId = GeneratedColumn<String>(
+    'cloud_file_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _syncedToCloudMeta = const VerificationMeta(
+    'syncedToCloud',
+  );
+  @override
+  late final GeneratedColumn<bool> syncedToCloud = GeneratedColumn<bool>(
+    'synced_to_cloud',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("synced_to_cloud" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    entityType,
+    entityId,
+    deletedAtUtc,
+    cloudFileId,
+    syncedToCloud,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'deletion_tombstones';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DeletionTombstone> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('entity_type')) {
+      context.handle(
+        _entityTypeMeta,
+        entityType.isAcceptableOrUnknown(data['entity_type']!, _entityTypeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityTypeMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('deleted_at_utc')) {
+      context.handle(
+        _deletedAtUtcMeta,
+        deletedAtUtc.isAcceptableOrUnknown(
+          data['deleted_at_utc']!,
+          _deletedAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_deletedAtUtcMeta);
+    }
+    if (data.containsKey('cloud_file_id')) {
+      context.handle(
+        _cloudFileIdMeta,
+        cloudFileId.isAcceptableOrUnknown(
+          data['cloud_file_id']!,
+          _cloudFileIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('synced_to_cloud')) {
+      context.handle(
+        _syncedToCloudMeta,
+        syncedToCloud.isAcceptableOrUnknown(
+          data['synced_to_cloud']!,
+          _syncedToCloudMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  DeletionTombstone map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DeletionTombstone(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      entityType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_type'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      deletedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at_utc'],
+      )!,
+      cloudFileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cloud_file_id'],
+      ),
+      syncedToCloud: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}synced_to_cloud'],
+      )!,
+    );
+  }
+
+  @override
+  $DeletionTombstonesTable createAlias(String alias) {
+    return $DeletionTombstonesTable(attachedDatabase, alias);
+  }
+}
+
+class DeletionTombstone extends DataClass
+    implements Insertable<DeletionTombstone> {
+  final String id;
+  final String entityType;
+  final String entityId;
+  final DateTime deletedAtUtc;
+  final String? cloudFileId;
+  final bool syncedToCloud;
+  const DeletionTombstone({
+    required this.id,
+    required this.entityType,
+    required this.entityId,
+    required this.deletedAtUtc,
+    this.cloudFileId,
+    required this.syncedToCloud,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['entity_type'] = Variable<String>(entityType);
+    map['entity_id'] = Variable<String>(entityId);
+    map['deleted_at_utc'] = Variable<DateTime>(deletedAtUtc);
+    if (!nullToAbsent || cloudFileId != null) {
+      map['cloud_file_id'] = Variable<String>(cloudFileId);
+    }
+    map['synced_to_cloud'] = Variable<bool>(syncedToCloud);
+    return map;
+  }
+
+  DeletionTombstonesCompanion toCompanion(bool nullToAbsent) {
+    return DeletionTombstonesCompanion(
+      id: Value(id),
+      entityType: Value(entityType),
+      entityId: Value(entityId),
+      deletedAtUtc: Value(deletedAtUtc),
+      cloudFileId: cloudFileId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cloudFileId),
+      syncedToCloud: Value(syncedToCloud),
+    );
+  }
+
+  factory DeletionTombstone.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DeletionTombstone(
+      id: serializer.fromJson<String>(json['id']),
+      entityType: serializer.fromJson<String>(json['entityType']),
+      entityId: serializer.fromJson<String>(json['entityId']),
+      deletedAtUtc: serializer.fromJson<DateTime>(json['deletedAtUtc']),
+      cloudFileId: serializer.fromJson<String?>(json['cloudFileId']),
+      syncedToCloud: serializer.fromJson<bool>(json['syncedToCloud']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'entityType': serializer.toJson<String>(entityType),
+      'entityId': serializer.toJson<String>(entityId),
+      'deletedAtUtc': serializer.toJson<DateTime>(deletedAtUtc),
+      'cloudFileId': serializer.toJson<String?>(cloudFileId),
+      'syncedToCloud': serializer.toJson<bool>(syncedToCloud),
+    };
+  }
+
+  DeletionTombstone copyWith({
+    String? id,
+    String? entityType,
+    String? entityId,
+    DateTime? deletedAtUtc,
+    Value<String?> cloudFileId = const Value.absent(),
+    bool? syncedToCloud,
+  }) => DeletionTombstone(
+    id: id ?? this.id,
+    entityType: entityType ?? this.entityType,
+    entityId: entityId ?? this.entityId,
+    deletedAtUtc: deletedAtUtc ?? this.deletedAtUtc,
+    cloudFileId: cloudFileId.present ? cloudFileId.value : this.cloudFileId,
+    syncedToCloud: syncedToCloud ?? this.syncedToCloud,
+  );
+  DeletionTombstone copyWithCompanion(DeletionTombstonesCompanion data) {
+    return DeletionTombstone(
+      id: data.id.present ? data.id.value : this.id,
+      entityType: data.entityType.present
+          ? data.entityType.value
+          : this.entityType,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      deletedAtUtc: data.deletedAtUtc.present
+          ? data.deletedAtUtc.value
+          : this.deletedAtUtc,
+      cloudFileId: data.cloudFileId.present
+          ? data.cloudFileId.value
+          : this.cloudFileId,
+      syncedToCloud: data.syncedToCloud.present
+          ? data.syncedToCloud.value
+          : this.syncedToCloud,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeletionTombstone(')
+          ..write('id: $id, ')
+          ..write('entityType: $entityType, ')
+          ..write('entityId: $entityId, ')
+          ..write('deletedAtUtc: $deletedAtUtc, ')
+          ..write('cloudFileId: $cloudFileId, ')
+          ..write('syncedToCloud: $syncedToCloud')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    entityType,
+    entityId,
+    deletedAtUtc,
+    cloudFileId,
+    syncedToCloud,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DeletionTombstone &&
+          other.id == this.id &&
+          other.entityType == this.entityType &&
+          other.entityId == this.entityId &&
+          other.deletedAtUtc == this.deletedAtUtc &&
+          other.cloudFileId == this.cloudFileId &&
+          other.syncedToCloud == this.syncedToCloud);
+}
+
+class DeletionTombstonesCompanion extends UpdateCompanion<DeletionTombstone> {
+  final Value<String> id;
+  final Value<String> entityType;
+  final Value<String> entityId;
+  final Value<DateTime> deletedAtUtc;
+  final Value<String?> cloudFileId;
+  final Value<bool> syncedToCloud;
+  final Value<int> rowid;
+  const DeletionTombstonesCompanion({
+    this.id = const Value.absent(),
+    this.entityType = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.deletedAtUtc = const Value.absent(),
+    this.cloudFileId = const Value.absent(),
+    this.syncedToCloud = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DeletionTombstonesCompanion.insert({
+    required String id,
+    required String entityType,
+    required String entityId,
+    required DateTime deletedAtUtc,
+    this.cloudFileId = const Value.absent(),
+    this.syncedToCloud = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       entityType = Value(entityType),
+       entityId = Value(entityId),
+       deletedAtUtc = Value(deletedAtUtc);
+  static Insertable<DeletionTombstone> custom({
+    Expression<String>? id,
+    Expression<String>? entityType,
+    Expression<String>? entityId,
+    Expression<DateTime>? deletedAtUtc,
+    Expression<String>? cloudFileId,
+    Expression<bool>? syncedToCloud,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (entityType != null) 'entity_type': entityType,
+      if (entityId != null) 'entity_id': entityId,
+      if (deletedAtUtc != null) 'deleted_at_utc': deletedAtUtc,
+      if (cloudFileId != null) 'cloud_file_id': cloudFileId,
+      if (syncedToCloud != null) 'synced_to_cloud': syncedToCloud,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DeletionTombstonesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? entityType,
+    Value<String>? entityId,
+    Value<DateTime>? deletedAtUtc,
+    Value<String?>? cloudFileId,
+    Value<bool>? syncedToCloud,
+    Value<int>? rowid,
+  }) {
+    return DeletionTombstonesCompanion(
+      id: id ?? this.id,
+      entityType: entityType ?? this.entityType,
+      entityId: entityId ?? this.entityId,
+      deletedAtUtc: deletedAtUtc ?? this.deletedAtUtc,
+      cloudFileId: cloudFileId ?? this.cloudFileId,
+      syncedToCloud: syncedToCloud ?? this.syncedToCloud,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (entityType.present) {
+      map['entity_type'] = Variable<String>(entityType.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (deletedAtUtc.present) {
+      map['deleted_at_utc'] = Variable<DateTime>(deletedAtUtc.value);
+    }
+    if (cloudFileId.present) {
+      map['cloud_file_id'] = Variable<String>(cloudFileId.value);
+    }
+    if (syncedToCloud.present) {
+      map['synced_to_cloud'] = Variable<bool>(syncedToCloud.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeletionTombstonesCompanion(')
+          ..write('id: $id, ')
+          ..write('entityType: $entityType, ')
+          ..write('entityId: $entityId, ')
+          ..write('deletedAtUtc: $deletedAtUtc, ')
+          ..write('cloudFileId: $cloudFileId, ')
+          ..write('syncedToCloud: $syncedToCloud, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$MemoirDatabase extends GeneratedDatabase {
   _$MemoirDatabase(QueryExecutor e) : super(e);
   $MemoirDatabaseManager get managers => $MemoirDatabaseManager(this);
@@ -4924,6 +5360,8 @@ abstract class _$MemoirDatabase extends GeneratedDatabase {
   late final $PreferencesTable preferences = $PreferencesTable(this);
   late final $GoalsTable goals = $GoalsTable(this);
   late final $OccasionsTable occasions = $OccasionsTable(this);
+  late final $DeletionTombstonesTable deletionTombstones =
+      $DeletionTombstonesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4936,6 +5374,7 @@ abstract class _$MemoirDatabase extends GeneratedDatabase {
     preferences,
     goals,
     occasions,
+    deletionTombstones,
   ];
 }
 
@@ -7319,6 +7758,257 @@ typedef $$OccasionsTableProcessedTableManager =
       Occasion,
       PrefetchHooks Function()
     >;
+typedef $$DeletionTombstonesTableCreateCompanionBuilder =
+    DeletionTombstonesCompanion Function({
+      required String id,
+      required String entityType,
+      required String entityId,
+      required DateTime deletedAtUtc,
+      Value<String?> cloudFileId,
+      Value<bool> syncedToCloud,
+      Value<int> rowid,
+    });
+typedef $$DeletionTombstonesTableUpdateCompanionBuilder =
+    DeletionTombstonesCompanion Function({
+      Value<String> id,
+      Value<String> entityType,
+      Value<String> entityId,
+      Value<DateTime> deletedAtUtc,
+      Value<String?> cloudFileId,
+      Value<bool> syncedToCloud,
+      Value<int> rowid,
+    });
+
+class $$DeletionTombstonesTableFilterComposer
+    extends Composer<_$MemoirDatabase, $DeletionTombstonesTable> {
+  $$DeletionTombstonesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cloudFileId => $composableBuilder(
+    column: $table.cloudFileId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get syncedToCloud => $composableBuilder(
+    column: $table.syncedToCloud,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DeletionTombstonesTableOrderingComposer
+    extends Composer<_$MemoirDatabase, $DeletionTombstonesTable> {
+  $$DeletionTombstonesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get entityId => $composableBuilder(
+    column: $table.entityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cloudFileId => $composableBuilder(
+    column: $table.cloudFileId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get syncedToCloud => $composableBuilder(
+    column: $table.syncedToCloud,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DeletionTombstonesTableAnnotationComposer
+    extends Composer<_$MemoirDatabase, $DeletionTombstonesTable> {
+  $$DeletionTombstonesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get entityType => $composableBuilder(
+    column: $table.entityType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get entityId =>
+      $composableBuilder(column: $table.entityId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAtUtc => $composableBuilder(
+    column: $table.deletedAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cloudFileId => $composableBuilder(
+    column: $table.cloudFileId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get syncedToCloud => $composableBuilder(
+    column: $table.syncedToCloud,
+    builder: (column) => column,
+  );
+}
+
+class $$DeletionTombstonesTableTableManager
+    extends
+        RootTableManager<
+          _$MemoirDatabase,
+          $DeletionTombstonesTable,
+          DeletionTombstone,
+          $$DeletionTombstonesTableFilterComposer,
+          $$DeletionTombstonesTableOrderingComposer,
+          $$DeletionTombstonesTableAnnotationComposer,
+          $$DeletionTombstonesTableCreateCompanionBuilder,
+          $$DeletionTombstonesTableUpdateCompanionBuilder,
+          (
+            DeletionTombstone,
+            BaseReferences<
+              _$MemoirDatabase,
+              $DeletionTombstonesTable,
+              DeletionTombstone
+            >,
+          ),
+          DeletionTombstone,
+          PrefetchHooks Function()
+        > {
+  $$DeletionTombstonesTableTableManager(
+    _$MemoirDatabase db,
+    $DeletionTombstonesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DeletionTombstonesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DeletionTombstonesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DeletionTombstonesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> entityType = const Value.absent(),
+                Value<String> entityId = const Value.absent(),
+                Value<DateTime> deletedAtUtc = const Value.absent(),
+                Value<String?> cloudFileId = const Value.absent(),
+                Value<bool> syncedToCloud = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DeletionTombstonesCompanion(
+                id: id,
+                entityType: entityType,
+                entityId: entityId,
+                deletedAtUtc: deletedAtUtc,
+                cloudFileId: cloudFileId,
+                syncedToCloud: syncedToCloud,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String entityType,
+                required String entityId,
+                required DateTime deletedAtUtc,
+                Value<String?> cloudFileId = const Value.absent(),
+                Value<bool> syncedToCloud = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DeletionTombstonesCompanion.insert(
+                id: id,
+                entityType: entityType,
+                entityId: entityId,
+                deletedAtUtc: deletedAtUtc,
+                cloudFileId: cloudFileId,
+                syncedToCloud: syncedToCloud,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DeletionTombstonesTable, DeletionTombstone>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$MemoirDatabase,
+                    $DeletionTombstonesTable,
+                    DeletionTombstone
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DeletionTombstonesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MemoirDatabase,
+      $DeletionTombstonesTable,
+      DeletionTombstone,
+      $$DeletionTombstonesTableFilterComposer,
+      $$DeletionTombstonesTableOrderingComposer,
+      $$DeletionTombstonesTableAnnotationComposer,
+      $$DeletionTombstonesTableCreateCompanionBuilder,
+      $$DeletionTombstonesTableUpdateCompanionBuilder,
+      (
+        DeletionTombstone,
+        BaseReferences<
+          _$MemoirDatabase,
+          $DeletionTombstonesTable,
+          DeletionTombstone
+        >,
+      ),
+      DeletionTombstone,
+      PrefetchHooks Function()
+    >;
 
 class $MemoirDatabaseManager {
   final _$MemoirDatabase _db;
@@ -7337,4 +8027,6 @@ class $MemoirDatabaseManager {
       $$GoalsTableTableManager(_db, _db.goals);
   $$OccasionsTableTableManager get occasions =>
       $$OccasionsTableTableManager(_db, _db.occasions);
+  $$DeletionTombstonesTableTableManager get deletionTombstones =>
+      $$DeletionTombstonesTableTableManager(_db, _db.deletionTombstones);
 }

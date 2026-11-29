@@ -88,12 +88,22 @@ class BackupService {
     final occasions = _occasionRepo != null
         ? await _occasionRepo.getAllOccasions(includeDeleted: true)
         : const <OccasionItem>[];
+    final tombstones = await _journalRepo.getAllTombstones();
 
     final bundle = {
       'entries': entries.map((e) => e.toSyncJson()).toList(),
       'attachments': serializedAttachments,
       'goals': goals.map((g) => g.toSyncJson()).toList(),
       'occasions': occasions.map((o) => o.toSyncJson()).toList(),
+      'tombstones': tombstones
+          .map(
+            (t) => {
+              'entityType': t.entityType,
+              'entityId': t.entityId,
+              'deletedAtUtc': t.deletedAtUtc.toUtc().toIso8601String(),
+            },
+          )
+          .toList(),
     };
 
     final encryptedArchive = await _crypto.encryptJson(
@@ -168,6 +178,22 @@ class BackupService {
       throw const BackupValidationException(
         'Could not decrypt backup. Ensure you unlocked using the password or recovery key for this backup.',
       );
+    }
+
+    final rawTombstones = (bundle['tombstones'] as List<dynamic>? ?? const []);
+    for (final item in rawTombstones.whereType<Map<String, dynamic>>()) {
+      final entityType = item['entityType'] as String?;
+      final entityId = item['entityId'] as String?;
+      final deletedRaw = item['deletedAtUtc'] as String?;
+      final deletedAt =
+          deletedRaw != null ? DateTime.tryParse(deletedRaw)?.toUtc() : null;
+      if (entityType != null && entityId != null && deletedAt != null) {
+        await _journalRepo.applyRemoteTombstone(
+          entityType: entityType,
+          entityId: entityId,
+          deletedAtUtc: deletedAt,
+        );
+      }
     }
 
     var importedEntries = 0;

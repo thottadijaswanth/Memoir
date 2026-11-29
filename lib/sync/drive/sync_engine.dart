@@ -131,7 +131,50 @@ class SyncEngine {
     final queue = await _journalRepo.getPendingQueue();
     for (final item in queue) {
       try {
-        if (item.entityType == 'entry') {
+        if (item.entityType == 'entry_tombstone') {
+          final tomb = await _journalRepo.getTombstone('entry', item.entityId);
+          if (tomb == null) {
+            await _journalRepo.removeSyncQueueItem(item.id);
+            continue;
+          }
+          final opaqueTombName = 'tomb_entry_${tomb.entityId}.enc';
+          final savedTomb = await _uploadEncryptedEntity(
+            driveClient: driveClient,
+            byName: byName,
+            opaqueName: opaqueTombName,
+            existingFileId: tomb.cloudFileId,
+            aadContext: 'memoir:tombstone:entry:${tomb.entityId}',
+            data: {
+              'schema': 1,
+              'entityType': 'entry',
+              'entityId': tomb.entityId,
+              'deletedAtUtc': tomb.deletedAtUtc.toUtc().toIso8601String(),
+            },
+            appProperties: {
+              'memoirType': 'tombstone',
+              'memoirEntity': 'entry',
+              'memoirId': tomb.entityId,
+            },
+            session: session,
+          );
+          final remoteEntryFile = byName['entry_${tomb.entityId}.enc'];
+          if (remoteEntryFile != null) {
+            await driveClient.deleteFile(remoteEntryFile.fileId);
+            byName.remove('entry_${tomb.entityId}.enc');
+          }
+          await _journalRepo.markTombstoneSynced(
+            entityType: 'entry',
+            entityId: tomb.entityId,
+            cloudFileId: savedTomb.fileId,
+          );
+          await _journalRepo.removeSyncQueueItem(item.id);
+          uploaded++;
+        } else if (item.entityType == 'entry') {
+          final tomb = await _journalRepo.getTombstone('entry', item.entityId);
+          if (tomb != null) {
+            await _journalRepo.removeSyncQueueItem(item.id);
+            continue;
+          }
           final local = await _journalRepo.getEntryById(item.entityId);
           if (local == null) {
             await _journalRepo.removeSyncQueueItem(item.id);
@@ -149,6 +192,38 @@ class SyncEngine {
               descriptor: existingRemote,
               session: session,
             );
+            if (local.isDeleted && remoteEntry.isDeleted) {
+              // Both devices soft-deleted the same entry; harmonize without creating conflict or duplicate.
+              final newerDeleted =
+                  local.updatedAtUtc.isAfter(remoteEntry.updatedAtUtc)
+                      ? local
+                      : remoteEntry;
+              final encryptedPayload = await _crypto.encryptJson(
+                data: newerDeleted.toSyncJson(),
+                key: session.masterKey,
+                aadContext: 'memoir:entry:${local.id}',
+              );
+              final savedRemote = await driveClient.upsertTextFile(
+                existingFileId: existingRemote.fileId,
+                opaqueFileName: opaqueName,
+                content: encryptedPayload.toJsonString(),
+                appProperties: {
+                  'memoirType': 'entry',
+                  'memoirId': local.id,
+                  'memoirRev': newerDeleted.revision.toString(),
+                },
+              );
+              byName[opaqueName] = savedRemote;
+              await _journalRepo.applySyncedRemoteEntry(
+                newerDeleted.copyWith(
+                  cloudFileId: savedRemote.fileId,
+                  baseCloudRevision: savedRemote.revision,
+                ),
+              );
+              await _journalRepo.removeSyncQueueItem(item.id);
+              uploaded++;
+              continue;
+            }
             if (_entriesMateriallyDiffer(local, remoteEntry)) {
               await _journalRepo.recordConflict(
                 localEntry: local,
@@ -298,7 +373,57 @@ class SyncEngine {
       }
     }
 
-    // 3. Pull remote entries we don't have or whose cloud revision advanced.
+    // 3. Pull durable entry deletion tombstones BEFORE pulling entries so deleted items never resurrect.
+    for (final descriptor in List<CloudRecordDescriptor>.from(byName.values)) {
+      if (!descriptor.name.startsWith('tomb_entry_') ||
+          !descriptor.name.endsWith('.enc')) {
+        continue;
+      }
+      final entryId = descriptor.name.substring(
+        'tomb_entry_'.length,
+        descriptor.name.length - '.enc'.length,
+      );
+      final existingTomb = await _journalRepo.getTombstone('entry', entryId);
+      final localEntry = await _journalRepo.getEntryById(entryId);
+      final staleEntryRemote = byName['entry_$entryId.enc'];
+      if (existingTomb != null &&
+          existingTomb.syncedToCloud &&
+          existingTomb.cloudFileId == descriptor.fileId &&
+          localEntry == null &&
+          staleEntryRemote == null) {
+        continue;
+      }
+
+      final json = await _downloadAndDecryptEntity(
+        driveClient: driveClient,
+        descriptor: descriptor,
+        aadContext: 'memoir:tombstone:entry:$entryId',
+        session: session,
+      );
+      final deletedAtUtc =
+          DateTime.parse(json['deletedAtUtc'] as String).toUtc();
+      final applied = await _journalRepo.applyRemoteTombstone(
+        entityType: 'entry',
+        entityId: entryId,
+        deletedAtUtc: deletedAtUtc,
+        cloudFileId: descriptor.fileId,
+      );
+      if (applied) downloaded++;
+
+      if (staleEntryRemote != null) {
+        final remoteEntry = await _downloadAndDecryptEntry(
+          driveClient: driveClient,
+          descriptor: staleEntryRemote,
+          session: session,
+        );
+        if (!remoteEntry.updatedAtUtc.toUtc().isAfter(deletedAtUtc)) {
+          await driveClient.deleteFile(staleEntryRemote.fileId);
+          byName.remove('entry_$entryId.enc');
+        }
+      }
+    }
+
+    // 4. Pull remote entries we don't have or whose cloud revision advanced.
     for (final descriptor in byName.values) {
       if (!descriptor.name.startsWith('entry_') ||
           !descriptor.name.endsWith('.enc')) {
@@ -308,8 +433,10 @@ class SyncEngine {
         'entry_'.length,
         descriptor.name.length - '.enc'.length,
       );
+      final tomb = await _journalRepo.getTombstone('entry', entryId);
       final local = await _journalRepo.getEntryById(entryId);
-      if (local != null &&
+      if (tomb == null &&
+          local != null &&
           local.baseCloudRevision == descriptor.revision &&
           local.syncState == EntrySyncState.synced) {
         continue;
@@ -321,11 +448,26 @@ class SyncEngine {
         session: session,
       );
 
+      if (tomb != null &&
+          !remoteEntry.updatedAtUtc.toUtc().isAfter(tomb.deletedAtUtc.toUtc())) {
+        await driveClient.deleteFile(descriptor.fileId);
+        continue;
+      }
+
       if (local == null) {
         await _journalRepo.applySyncedRemoteEntry(remoteEntry);
         downloaded++;
       } else if (local.syncState == EntrySyncState.pending) {
-        if (_entriesMateriallyDiffer(local, remoteEntry)) {
+        if (local.isDeleted && remoteEntry.isDeleted) {
+          await _journalRepo.applySyncedRemoteEntry(
+            remoteEntry.updatedAtUtc.isAfter(local.updatedAtUtc)
+                ? remoteEntry
+                : local.copyWith(
+                    cloudFileId: descriptor.fileId,
+                    baseCloudRevision: descriptor.revision,
+                  ),
+          );
+        } else if (_entriesMateriallyDiffer(local, remoteEntry)) {
           await _journalRepo.recordConflict(
             localEntry: local,
             remoteEntry: remoteEntry,

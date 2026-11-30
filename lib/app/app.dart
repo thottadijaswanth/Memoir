@@ -154,7 +154,39 @@ class _UnlockedJournalHostState extends State<_UnlockedJournalHost> {
 
   @override
   Widget build(BuildContext context) {
-    return MemoirScaffold(
+    return PopScope(
+      // We always handle back ourselves
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (_currentTab != MemoirNavTab.home) {
+          // Any non-Home tab: go to Home, don't exit
+          setState(() => _currentTab = MemoirNavTab.home);
+          return;
+        }
+        // Already on Home: show a subtle exit confirmation
+        final shouldExit = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Leave MEMOIR?'),
+            content: const Text('Your entries are saved and encrypted.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Stay'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Exit'),
+              ),
+            ],
+          ),
+        );
+        if (shouldExit == true && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: MemoirScaffold(
       currentTab: _currentTab,
       onSelectTab: (tab) => setState(() => _currentTab = tab),
       onNewEntry: () => _openWriter(),
@@ -192,6 +224,7 @@ class _UnlockedJournalHostState extends State<_UnlockedJournalHost> {
           const SettingsScreen(),
         ],
       ),
-    );
+    ), // MemoirScaffold
+    ); // PopScope
   }
 }

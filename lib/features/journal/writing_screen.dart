@@ -21,6 +21,7 @@ import 'package:memoir/domain/models/occasion_item.dart';
 import 'package:memoir/domain/models/reflection_template.dart';
 import 'package:memoir/security/lock/vault_controller.dart';
 import 'package:memoir/sync/drive/sync_engine.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 enum _SaveStatus { idle, saving, saved, error }
@@ -534,20 +535,20 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
             color: colors.primaryText,
             size: settings.journalFontSize,
             weight: 400,
-            height: 1.72,
+            height: 1.60, // comfortable line height, not excessive
           )
         : MemoirTypography.sans(
             color: colors.primaryText,
             size: settings.journalFontSize,
             weight: 400,
-            height: 1.7,
+            height: 1.58,
           );
 
     final quillStyles = DefaultStyles(
       paragraph: DefaultTextBlockStyle(
         bodyStyle,
         const HorizontalSpacing(0, 0),
-        const VerticalSpacing(6, 10),
+        const VerticalSpacing(2, 4), // reduced from (6, 10) — natural paragraph gap
         const VerticalSpacing(0, 0),
         null,
       ),
@@ -741,16 +742,21 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
 
                             // Rich-text writing canvas
                             Expanded(
-                              child: QuillEditor(
-                                controller: _quillController,
-                                focusNode: _editorFocusNode,
-                                scrollController: _editorScrollController,
-                                config: QuillEditorConfig(
-                                  placeholder: 'Begin wherever you are…',
-                                  autoFocus: widget.existingEntry == null,
-                                  expands: true,
-                                  padding: const EdgeInsets.only(bottom: 32),
-                                  customStyles: quillStyles,
+                              child: SelectionContainer.disabled(
+                                child: QuillEditor(
+                                  controller: _quillController,
+                                  focusNode: _editorFocusNode,
+                                  scrollController: _editorScrollController,
+                                  config: QuillEditorConfig(
+                                    placeholder: 'Begin wherever you are…',
+                                    autoFocus: widget.existingEntry == null,
+                                    expands: true,
+                                    enableInteractiveSelection: true,
+                                    enableSelectionToolbar: true,
+                                    onLaunchUrl: _launchEntryUrl,
+                                    padding: const EdgeInsets.only(bottom: 32),
+                                    customStyles: quillStyles,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1225,48 +1231,84 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
     );
   }
 
+  Future<void> _launchEntryUrl(String rawUrl) async {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return;
+    final normalized = trimmed.contains('://') || trimmed.startsWith('mailto:')
+        ? trimmed
+        : 'https://$trimmed';
+    final uri = Uri.tryParse(normalized);
+    if (uri == null) return;
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open link: $trimmed')),
+      );
+    }
+  }
+
   Widget _buildMinimalToolbar(MemoirColors colors) {
+    // Integrated Cream & Navy toolbar — blends with the editor surface,
+    // no disconnected white panel. Single scrollable row on narrow screens.
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: colors.divider, width: 0.8)),
+        color: colors.background,
+        border: Border(
+          top: BorderSide(color: colors.divider, width: 0.75),
+        ),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             maxWidth: MemoirLayout.maxWritingWidth,
           ),
-          child: QuillSimpleToolbar(
-            controller: _quillController,
-            config: const QuillSimpleToolbarConfig(
-              multiRowsDisplay: false,
-              showFontFamily: false,
-              showFontSize: false,
-              showColorButton: false,
-              showBackgroundColorButton: false,
-              showInlineCode: false,
-              showCodeBlock: false,
-              showSubscript: false,
-              showSuperscript: false,
-              showSearchButton: false,
-              showStrikeThrough: false,
-              showListCheck: false,
-              showIndent: false,
-              showClearFormat: false,
-              showAlignmentButtons: false,
-              showDividers: true,
-              showBoldButton: true,
-              showItalicButton: true,
-              showUnderLineButton: true,
-              showHeaderStyle: true,
-              showListBullets: true,
-              showListNumbers: true,
-              showQuote: true,
-              showLink: true,
-              showUndo: true,
-              showRedo: true,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: QuillSimpleToolbar(
+              controller: _quillController,
+              config: QuillSimpleToolbarConfig(
+                color: colors.background,
+                sectionDividerColor: colors.divider,
+                sectionDividerSpace: 6,
+                iconTheme: QuillIconTheme(
+                  iconButtonSelectedData: IconButtonData(
+                    color: colors.onAccent,
+                    hoverColor: colors.accent.withValues(alpha: 0.18),
+                  ),
+                  iconButtonUnselectedData: IconButtonData(
+                    color: colors.secondaryText,
+                    hoverColor: colors.accentSubtle,
+                  ),
+                ),
+                multiRowsDisplay: false,
+                showFontFamily: false,
+                showFontSize: false,
+                showColorButton: false,
+                showBackgroundColorButton: false,
+                showInlineCode: false,
+                showCodeBlock: false,
+                showSubscript: false,
+                showSuperscript: false,
+                showSearchButton: false,
+                showStrikeThrough: false,
+                showListCheck: false,
+                showIndent: false,
+                showClearFormat: false,
+                showAlignmentButtons: false,
+                showDividers: true,
+                showBoldButton: true,
+                showItalicButton: true,
+                showUnderLineButton: true,
+                showHeaderStyle: true,
+                showListBullets: true,
+                showListNumbers: true,
+                showQuote: true,
+                showLink: true,
+                showUndo: true,
+                showRedo: true,
+              ),
             ),
           ),
         ),

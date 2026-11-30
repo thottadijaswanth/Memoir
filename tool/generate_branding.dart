@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 
-/// Generates MEMOIR's minimalist charcoal-and-brass brand mark, Android mipmaps,
+/// Generates MEMOIR's Cream & Navy brand mark, Android mipmaps,
 /// and multi-resolution Windows ICO icon.
 void main() {
   const size = 512;
@@ -57,63 +57,85 @@ void main() {
 
 img.Image _renderIcon(int size) {
   final canvas = img.Image(width: size, height: size, numChannels: 4);
-  final bg = img.ColorRgba8(0x2A, 0x3E, 0x4B, 0xFF); // #2A3E4B deep blue-grey
-  final border = img.ColorRgba8(0x7F, 0xA6, 0xB8, 0xFF); // #7FA6B8 muted blue
-  final parchment = img.ColorRgba8(0xF7, 0xFB, 0xFD, 0xFF); // #F7FBFD pale surface
-  final muted = img.ColorRgba8(0xD6, 0xE6, 0xEF, 0xFF); // #D6E6EF light blue
-  final accent = img.ColorRgba8(0x7F, 0xA6, 0xB8, 0xFF); // #7FA6B8 muted blue
 
-  // Rounded squircle background with anti-aliased edges
+  // MEMOIR Cream & Navy brand identity
+  // Navy #082052 tile background
+  final bg = img.ColorRgba8(0x08, 0x20, 0x52, 0xFF);
+  // Warm Cream border
+  final border = img.ColorRgba8(0xD8, 0xCE, 0xBC, 0xFF);
+  // Cream #F8F0E5 for M strokes
+  final cream = img.ColorRgba8(0xF8, 0xF0, 0xE5, 0xFF);
+  // Warm cream-gold accent for diary icon and dot
+  final accent = img.ColorRgba8(0xC8, 0xB8, 0x9A, 0xFF);
+
+  // Rounded squircle background (Navy tile)
   final radius = size * 0.22;
   final pad = size * 0.04;
   for (var y = 0; y < size; y++) {
     for (var x = 0; x < size; x++) {
       final dist = _roundedRectSdf(
-        x + 0.5,
-        y + 0.5,
-        pad,
-        pad,
-        size - pad,
-        size - pad,
-        radius,
+        x + 0.5, y + 0.5,
+        pad, pad, size - pad, size - pad, radius,
       );
       if (dist <= -1.0) {
         canvas.setPixel(x, y, bg);
       } else if (dist < 1.0) {
         final alpha = ((1.0 - (dist + 1.0) / 2.0) * 255).round().clamp(0, 255);
-        canvas.setPixelRgba(x, y, 0x2A, 0x3E, 0x4B, alpha);
+        canvas.setPixelRgba(x, y, 0x08, 0x20, 0x52, alpha);
       } else {
         canvas.setPixelRgba(x, y, 0, 0, 0, 0);
       }
 
-      // Subtle hairline inner rim
+      // Subtle hairline inner rim in cream
       if (dist >= -4.5 && dist <= -1.2) {
-        _blendPixel(canvas, x, y, border, 0.7);
+        _blendPixel(canvas, x, y, border, 0.55);
       }
     }
   }
 
-  // Minimal open-book / architectural sanctuary M-monogram + brass bookmark dot
-  final cx = size * 0.5;
-  final cy = size * 0.53;
-  final stroke = size * 0.033;
-  final leftX = size * 0.28;
-  final rightX = size * 0.72;
-  final topY = size * 0.32;
-  final bottomY = size * 0.72;
+  // — Calligraphic M from pen nib —
+  final stroke = size * 0.036;
+  final nibTipX = size * 0.19;
+  final nibTipY = size * 0.74;
 
-  // Left vertical pillar
-  _drawThickSegment(canvas, leftX, topY, leftX, bottomY, stroke, parchment);
-  // Right vertical pillar
-  _drawThickSegment(canvas, rightX, topY, rightX, bottomY, stroke, parchment);
-  // Left diagonal into center spine
-  _drawThickSegment(canvas, leftX, topY, cx, cy, stroke, parchment);
-  // Right diagonal into center spine
-  _drawThickSegment(canvas, rightX, topY, cx, cy, stroke, parchment);
-  // Subtle center spine down
-  _drawThickSegment(canvas, cx, cy, cx, bottomY, stroke * 0.6, muted);
-  // Brass accent circle (quiet bookmark seal above the valley)
-  _drawFilledCircle(canvas, cx, size * 0.28, size * 0.028, accent);
+  // Nib detail
+  _drawThickSegment(canvas, size * 0.14, size * 0.68, nibTipX, nibTipY, stroke * 0.65, cream);
+  _drawThickSegment(canvas, size * 0.24, size * 0.68, nibTipX, nibTipY, stroke * 0.65, cream);
+  _drawThickSegment(canvas, size * 0.155, size * 0.70, size * 0.225, size * 0.70, stroke * 0.4, cream);
+
+  // M strokes: left peak → valley → right peak
+  final mLeftPeakX = size * 0.19;
+  final mLeftPeakY = size * 0.28;
+  final mValleyX = size * 0.50;
+  final mValleyY = size * 0.52;
+  final mRightPeakX = size * 0.78;
+  final mRightPeakY = size * 0.28;
+  final mRightEndY = size * 0.68;
+
+  _drawThickSegment(canvas, nibTipX, nibTipY, mLeftPeakX, mLeftPeakY, stroke, cream);
+  _drawThickSegment(canvas, mLeftPeakX, mLeftPeakY, mValleyX, mValleyY, stroke, cream);
+  _drawThickSegment(canvas, mValleyX, mValleyY, mRightPeakX, mRightPeakY, stroke, cream);
+  _drawThickSegment(canvas, mRightPeakX, mRightPeakY, mRightPeakX, mRightEndY, stroke, cream);
+
+  // — Locked diary icon at bottom-right —
+  final dL = size * 0.62;
+  final dT = size * 0.57;
+  final dR = size * 0.86;
+  final dB = size * 0.76;
+  _drawRectOutline(canvas, dL, dT, dR, dB, stroke * 0.5, accent);
+
+  // Heart inside diary
+  _drawFilledCircle(canvas, dL + (dR - dL) * 0.40, dT + (dB - dT) * 0.52, size * 0.022, accent);
+
+  // Padlock body
+  _drawRectOutline(canvas, dR - size * 0.09, dT - size * 0.05, dR + size * 0.01, dT + size * 0.00, stroke * 0.45, accent);
+  // Padlock shackle arc (simple two lines)
+  _drawThickSegment(canvas, dR - size * 0.085, dT - size * 0.04, dR - size * 0.085, dT - size * 0.085, stroke * 0.4, accent);
+  _drawThickSegment(canvas, dR - size * 0.015, dT - size * 0.04, dR - size * 0.015, dT - size * 0.085, stroke * 0.4, accent);
+  _drawThickSegment(canvas, dR - size * 0.085, dT - size * 0.085, dR - size * 0.015, dT - size * 0.085, stroke * 0.4, accent);
+
+  // — Accent dot above M left peak —
+  _drawFilledCircle(canvas, mLeftPeakX, mLeftPeakY - size * 0.09, size * 0.034, accent);
 
   return canvas;
 }
@@ -173,6 +195,21 @@ void _drawThickSegment(
       }
     }
   }
+}
+
+void _drawRectOutline(
+  img.Image imgCanvas,
+  double left,
+  double top,
+  double right,
+  double bottom,
+  double thickness,
+  img.Color color,
+) {
+  _drawThickSegment(imgCanvas, left, top, right, top, thickness, color);
+  _drawThickSegment(imgCanvas, right, top, right, bottom, thickness, color);
+  _drawThickSegment(imgCanvas, right, bottom, left, bottom, thickness, color);
+  _drawThickSegment(imgCanvas, left, bottom, left, top, thickness, color);
 }
 
 void _drawFilledCircle(

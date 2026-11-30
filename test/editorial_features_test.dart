@@ -587,10 +587,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Occasions'), findsNothing);
     expect(find.text('Agenda'), findsOneWidget);
     await tester.tap(find.text('Agenda'));
     await tester.pumpAndSettle();
-    expect(find.text('Chronological Agenda'), findsOneWidget);
-    expect(find.text('Release Anniversary'), findsOneWidget);
+    expect(find.text('Today'), findsNothing);
+    expect(find.text('Chronological Agenda'), findsNothing);
+    expect(find.text('Manage Occasions'), findsOneWidget);
+    expect(find.text('Manage Goals'), findsOneWidget);
   });
 }

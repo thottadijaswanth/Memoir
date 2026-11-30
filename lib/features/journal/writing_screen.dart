@@ -1249,66 +1249,69 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
 
   Widget _buildMinimalToolbar(MemoirColors colors) {
     // Integrated Cream & Navy toolbar — blends with the editor surface,
-    // no disconnected white panel. Single scrollable row on narrow screens.
+    // no disconnected white panel. QuillSimpleToolbar handles horizontal
+    // scrolling natively when multiRowsDisplay is false; do not wrap it in an
+    // outer horizontal SingleChildScrollView (which gives unbounded width).
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: colors.background,
+        color: colors.surface,
         border: Border(
           top: BorderSide(color: colors.divider, width: 0.75),
         ),
       ),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             maxWidth: MemoirLayout.maxWritingWidth,
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            child: QuillSimpleToolbar(
-              controller: _quillController,
-              config: QuillSimpleToolbarConfig(
-                color: colors.background,
-                sectionDividerColor: colors.divider,
-                sectionDividerSpace: 6,
-                iconTheme: QuillIconTheme(
-                  iconButtonSelectedData: IconButtonData(
-                    color: colors.onAccent,
-                    hoverColor: colors.accent.withValues(alpha: 0.18),
-                  ),
-                  iconButtonUnselectedData: IconButtonData(
-                    color: colors.secondaryText,
-                    hoverColor: colors.accentSubtle,
+          child: QuillSimpleToolbar(
+            controller: _quillController,
+            config: QuillSimpleToolbarConfig(
+              color: colors.surface,
+              sectionDividerColor: colors.divider,
+              sectionDividerSpace: 6,
+              buttonOptions: QuillSimpleToolbarButtonOptions(
+                base: QuillToolbarBaseButtonOptions(
+                  iconTheme: QuillIconTheme(
+                    iconButtonSelectedData: IconButtonData(
+                      color: colors.onAccent,
+                      hoverColor: colors.accent.withValues(alpha: 0.18),
+                    ),
+                    iconButtonUnselectedData: IconButtonData(
+                      color: colors.primaryText,
+                      hoverColor: colors.accentSubtle,
+                    ),
                   ),
                 ),
-                multiRowsDisplay: false,
-                showFontFamily: false,
-                showFontSize: false,
-                showColorButton: false,
-                showBackgroundColorButton: false,
-                showInlineCode: false,
-                showCodeBlock: false,
-                showSubscript: false,
-                showSuperscript: false,
-                showSearchButton: false,
-                showStrikeThrough: false,
-                showListCheck: false,
-                showIndent: false,
-                showClearFormat: false,
-                showAlignmentButtons: false,
-                showDividers: true,
-                showBoldButton: true,
-                showItalicButton: true,
-                showUnderLineButton: true,
-                showHeaderStyle: true,
-                showListBullets: true,
-                showListNumbers: true,
-                showQuote: true,
-                showLink: true,
-                showUndo: true,
-                showRedo: true,
               ),
+              multiRowsDisplay: false,
+              showFontFamily: false,
+              showFontSize: false,
+              showColorButton: false,
+              showBackgroundColorButton: false,
+              showInlineCode: false,
+              showCodeBlock: false,
+              showSubscript: false,
+              showSuperscript: false,
+              showSearchButton: false,
+              showStrikeThrough: false,
+              showListCheck: false,
+              showIndent: false,
+              showClearFormat: false,
+              showAlignmentButtons: false,
+              showDividers: true,
+              showBoldButton: true,
+              showItalicButton: true,
+              showUnderLineButton: true,
+              showHeaderStyle: true,
+              showListBullets: true,
+              showListNumbers: true,
+              showQuote: true,
+              showLink: true,
+              showUndo: true,
+              showRedo: true,
             ),
           ),
         ),

@@ -484,7 +484,7 @@ void main() {
     expect(find.text('Finish Release'), findsOneWidget);
     expect(find.text('Winter Milestone'), findsOneWidget);
 
-    // 3. Calendar Agenda: unified chronological feed, zero "Recent Diary Entries", entry appears once
+    // 3. Calendar Agenda: only Manage Occasions & Manage Goals (no Today, no Chronological Agenda, no entries)
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -500,13 +500,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Occasions'), findsNothing);
     await tester.tap(find.text('Agenda'));
     await tester.pumpAndSettle();
 
+    expect(find.text('Today'), findsNothing);
+    expect(find.text('Chronological Agenda'), findsNothing);
     expect(find.text('RECENT DIARY ENTRIES'), findsNothing);
-    expect(find.text('Single Agenda Entry'), findsOneWidget);
-    expect(find.text('Finish Release'), findsOneWidget);
-    expect(find.text('Winter Milestone'), findsOneWidget);
+    expect(find.text('Single Agenda Entry'), findsNothing);
+    expect(find.text('Manage Occasions'), findsOneWidget);
+    expect(find.text('Manage Goals'), findsOneWidget);
   });
 
   testWidgets('Final polish: Android dark Settings layout, Google email stacking, removed Entries subtitle, and Logo', (

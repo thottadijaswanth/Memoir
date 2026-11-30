@@ -168,10 +168,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   ),
                 ),
               ),
-              OutlinedButton(
-                onPressed: _jumpToToday,
-                child: const Text('Today'),
-              ),
+              if (_mode == _CalendarMode.month)
+                OutlinedButton(
+                  onPressed: _jumpToToday,
+                  child: const Text('Today'),
+                ),
               if (isWide) ...[
                 const SizedBox(width: 10),
                 SegmentedButton<_CalendarMode>(
@@ -190,52 +191,26 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   selected: {_mode},
                   onSelectionChanged: (s) => setState(() => _mode = s.first),
                 ),
-                const SizedBox(width: 10),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const OccasionsScreen(),
-                    ),
-                  ),
-                  icon: const Icon(LucideIcons300.sparkles, size: 14),
-                  label: const Text('Occasions'),
-                ),
               ],
             ],
           ),
           if (!isWide) ...[
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SegmentedButton<_CalendarMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _CalendarMode.month,
-                      label: Text('Month'),
-                      icon: Icon(LucideIcons300.calendar, size: 14),
-                    ),
-                    ButtonSegment(
-                      value: _CalendarMode.agenda,
-                      label: Text('Agenda'),
-                      icon: Icon(LucideIcons300.list, size: 14),
-                    ),
-                  ],
-                  selected: {_mode},
-                  onSelectionChanged: (s) => setState(() => _mode = s.first),
+            SegmentedButton<_CalendarMode>(
+              segments: const [
+                ButtonSegment(
+                  value: _CalendarMode.month,
+                  label: Text('Month'),
+                  icon: Icon(LucideIcons300.calendar, size: 14),
                 ),
-                OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const OccasionsScreen(),
-                    ),
-                  ),
-                  icon: const Icon(LucideIcons300.sparkles, size: 14),
-                  label: const Text('Occasions'),
+                ButtonSegment(
+                  value: _CalendarMode.agenda,
+                  label: Text('Agenda'),
+                  icon: Icon(LucideIcons300.list, size: 14),
                 ),
               ],
+              selected: {_mode},
+              onSelectionChanged: (s) => setState(() => _mode = s.first),
             ),
           ],
         ],
@@ -249,10 +224,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           const MemoirDivider(opacity: 0.45),
           Expanded(
             child: _AgendaListView(
-              entries: entries,
-              occasions: occasions,
-              goals: goals,
-              onOpenEntry: widget.onOpenEntry,
+              occasionsCount: occasions.length,
+              goalsCount: goals.length,
             ),
           ),
         ],
@@ -745,68 +718,16 @@ class _LegendItem extends StatelessWidget {
 
 class _AgendaListView extends StatelessWidget {
   const _AgendaListView({
-    required this.entries,
-    required this.occasions,
-    required this.goals,
-    required this.onOpenEntry,
+    required this.occasionsCount,
+    required this.goalsCount,
   });
 
-  final List<JournalEntry> entries;
-  final List<OccasionItem> occasions;
-  final List<GoalItem> goals;
-  final ValueChanged<JournalEntry> onOpenEntry;
+  final int occasionsCount;
+  final int goalsCount;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.memoirColors;
-    final now = DateTime.now();
-    final todayKey = MemoirDateFormats.toDayKey(now);
-
-    final byDate = <String, _DayAgendaBucket>{};
-    _DayAgendaBucket bucketFor(String dayKey) =>
-        byDate.putIfAbsent(dayKey, () => _DayAgendaBucket(dayKey));
-
-    // 1. Occasions (next upcoming occurrence or base date for past one-time occasions).
-    final seenOccIds = <String>{};
-    for (final occ in occasions) {
-      if (!seenOccIds.add(occ.id)) continue;
-      final occDay = occ.nextOccurrenceOnOrAfter(now) ?? occ.baseDate;
-      bucketFor(MemoirDateFormats.toDayKey(occDay)).occasions.add(occ);
-    }
-
-    // 2. Goal target dates and incomplete milestone dates.
-    for (final goal in goals) {
-      if (goal.targetDate != null) {
-        bucketFor(goal.targetDate!).goalItems.add((
-          goal: goal,
-          milestoneTitle: null,
-        ));
-      }
-      for (final milestone in goal.milestones) {
-        if (milestone.targetDate != null && !milestone.isCompleted) {
-          bucketFor(milestone.targetDate!).goalItems.add((
-            goal: goal,
-            milestoneTitle: milestone.title,
-          ));
-        }
-      }
-    }
-
-    // 3. Diary entries placed strictly once by entryDate (no duplicate section).
-    final seenEntryIds = <String>{};
-    for (final entry in entries) {
-      if (!seenEntryIds.add(entry.id)) continue;
-      bucketFor(entry.entryDate).entries.add(entry);
-    }
-
-    final sortedKeys = byDate.keys.toList()
-      ..sort((a, b) {
-        final aFuture = a.compareTo(todayKey) >= 0;
-        final bFuture = b.compareTo(todayKey) >= 0;
-        if (aFuture && bFuture) return a.compareTo(b); // Upcoming ascending
-        if (aFuture != bFuture) return aFuture ? -1 : 1; // Upcoming before past
-        return b.compareTo(a); // Past descending
-      });
 
     return Center(
       child: ConstrainedBox(
@@ -816,257 +737,120 @@ class _AgendaListView extends StatelessWidget {
         child: ListView(
           padding: MemoirLayout.pagePadding(context),
           children: [
-            Wrap(
-              spacing: 10,
-              runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'Chronological Agenda',
-                  style: MemoirTypography.serif(
-                    color: colors.primaryText,
-                    size: 20,
-                    weight: 500,
+            EditorialCard(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const OccasionsScreen(),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: colors.accentSubtle,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      LucideIcons300.sparkles,
+                      size: 18,
+                      color: colors.isDark ? colors.accent : colors.primaryText,
+                    ),
                   ),
-                ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const OccasionsScreen(),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Manage Occasions',
+                          style: MemoirTypography.serif(
+                            color: colors.primaryText,
+                            size: 17,
+                            weight: 500,
+                          ),
                         ),
-                      ),
-                      icon: const Icon(LucideIcons300.sparkles, size: 14),
-                      label: const Text('Manage Occasions'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const GoalsScreen(),
+                        const SizedBox(height: 2),
+                        Text(
+                          occasionsCount == 1
+                              ? '1 occasion'
+                              : '$occasionsCount occasions',
+                          style: MemoirTypography.sans(
+                            color: colors.mutedText,
+                            size: 12.5,
+                          ),
                         ),
-                      ),
-                      icon: const Icon(LucideIcons300.target, size: 14),
-                      label: const Text('Manage Goals'),
+                      ],
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  Icon(
+                    LucideIcons300.chevronRight,
+                    size: 18,
+                    color: colors.mutedText,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 18),
-            if (sortedKeys.isEmpty)
-              EditorialEmptyState(
-                title: 'Your agenda is clear',
-                message:
-                    'Diary entries, occasions, and goal milestones will appear here chronologically.',
-              )
-            else
-              ...sortedKeys.map((dayKey) {
-                final bucket = byDate[dayKey]!;
-                final dt = MemoirDateFormats.fromDayKey(dayKey);
-                final rel = MemoirDateFormats.relativeFutureDays(dt, now);
-                final isToday = dayKey == todayKey;
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(
-                            MemoirDateFormats.fullEditorialDateWithYear(dt)
-                                .toUpperCase(),
-                            style: MemoirTypography.eyebrow(
-                              color: isToday
-                                  ? colors.primaryText
-                                  : colors.bronze,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '· $rel',
-                            style: MemoirTypography.sans(
-                              color: colors.mutedText,
-                              size: 11.5,
-                              weight: 600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ...bucket.occasions.map(
-                        (occ) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: EditorialCard(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 11,
-                            ),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    OccasionsScreen(initialOccasionId: occ.id),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  LucideIcons300.sparkles,
-                                  size: 15,
-                                  color: colors.bronze,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    occ.name,
-                                    style: MemoirTypography.serif(
-                                      color: colors.primaryText,
-                                      size: 16,
-                                      weight: 500,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  occ.occasionType.label,
-                                  style: MemoirTypography.sans(
-                                    color: colors.mutedText,
-                                    size: 11.5,
-                                    weight: 500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      ...bucket.goalItems.map(
-                        (item) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: EditorialCard(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 11,
-                            ),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    GoalsScreen(initialGoalId: item.goal.id),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  LucideIcons300.target,
-                                  size: 15,
-                                  color: colors.success,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    item.milestoneTitle == null
-                                        ? item.goal.title
-                                        : '${item.goal.title} — ${item.milestoneTitle}',
-                                    style: MemoirTypography.sans(
-                                      color: colors.primaryText,
-                                      size: 13.5,
-                                      weight: 600,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  '${item.goal.effectiveProgress}%',
-                                  style: MemoirTypography.sans(
-                                    color: colors.mutedText,
-                                    size: 12,
-                                    weight: 600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      ...bucket.entries.map(
-                        (entry) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: EditorialCard(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 11,
-                            ),
-                            onTap: () => onOpenEntry(entry),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  LucideIcons300.bookOpen,
-                                  size: 15,
-                                  color: colors.accent,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        entry.displayTitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: MemoirTypography.serif(
-                                          color: colors.primaryText,
-                                          size: 16,
-                                          weight: 500,
-                                        ),
-                                      ),
-                                      if (entry.previewText.isNotEmpty) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          entry.previewText,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: MemoirTypography.sans(
-                                            color: colors.secondaryText,
-                                            size: 12.5,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  MemoirDateFormats.timeShort(
-                                    entry.createdAtUtc,
-                                  ),
-                                  style: MemoirTypography.sans(
-                                    color: colors.mutedText,
-                                    size: 11.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+            const SizedBox(height: 12),
+            EditorialCard(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const GoalsScreen(),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: colors.accentSubtle,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      LucideIcons300.target,
+                      size: 18,
+                      color: colors.isDark ? colors.accent : colors.primaryText,
+                    ),
                   ),
-                );
-              }),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Manage Goals',
+                          style: MemoirTypography.serif(
+                            color: colors.primaryText,
+                            size: 17,
+                            weight: 500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          goalsCount == 1 ? '1 goal' : '$goalsCount goals',
+                          style: MemoirTypography.sans(
+                            color: colors.mutedText,
+                            size: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    LucideIcons300.chevronRight,
+                    size: 18,
+                    color: colors.mutedText,
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _DayAgendaBucket {
-  _DayAgendaBucket(this.dayKey);
-
-  final String dayKey;
-  final List<OccasionItem> occasions = [];
-  final List<({GoalItem goal, String? milestoneTitle})> goalItems = [];
-  final List<JournalEntry> entries = [];
 }

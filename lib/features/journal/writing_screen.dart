@@ -1252,6 +1252,102 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
     // no disconnected white panel. QuillSimpleToolbar handles horizontal
     // scrolling natively when multiRowsDisplay is false; do not wrap it in an
     // outer horizontal SingleChildScrollView (which gives unbounded width).
+    final isDark = colors.isDark;
+
+    Widget toolbar = QuillSimpleToolbar(
+      controller: _quillController,
+      config: QuillSimpleToolbarConfig(
+        color: colors.surface,
+        sectionDividerColor: colors.divider,
+        sectionDividerSpace: 6,
+        buttonOptions: QuillSimpleToolbarButtonOptions(
+          base: QuillToolbarBaseButtonOptions(
+            iconTheme: QuillIconTheme(
+              iconButtonSelectedData: IconButtonData(
+                color: colors.onAccent,
+                hoverColor: colors.accent.withValues(alpha: 0.18),
+              ),
+              iconButtonUnselectedData: IconButtonData(
+                color: colors.primaryText,
+                disabledColor: isDark ? colors.mutedText : null,
+                hoverColor: colors.accentSubtle,
+              ),
+            ),
+          ),
+          selectHeaderStyleDropdownButton: isDark
+              ? QuillToolbarSelectHeaderStyleDropdownButtonOptions(
+                  textStyle: MemoirTypography.sans(
+                    color: colors.primaryText,
+                    size: 13,
+                    weight: 500,
+                  ),
+                )
+              : const QuillToolbarSelectHeaderStyleDropdownButtonOptions(),
+        ),
+        multiRowsDisplay: false,
+        showFontFamily: false,
+        showFontSize: false,
+        showColorButton: false,
+        showBackgroundColorButton: false,
+        showInlineCode: false,
+        showCodeBlock: false,
+        showSubscript: false,
+        showSuperscript: false,
+        showSearchButton: false,
+        showStrikeThrough: false,
+        showListCheck: false,
+        showIndent: false,
+        showClearFormat: false,
+        showAlignmentButtons: false,
+        showDividers: true,
+        showBoldButton: true,
+        showItalicButton: true,
+        showUnderLineButton: true,
+        showHeaderStyle: true,
+        showListBullets: true,
+        showListNumbers: true,
+        showQuote: true,
+        showLink: true,
+        showUndo: true,
+        showRedo: true,
+      ),
+    );
+
+    if (isDark) {
+      final baseTheme = Theme.of(context);
+      toolbar = Theme(
+        data: baseTheme.copyWith(
+          iconTheme: IconThemeData(color: colors.primaryText),
+          menuTheme: MenuThemeData(
+            style: MenuStyle(
+              backgroundColor: WidgetStatePropertyAll(colors.elevatedSurface),
+              surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+              side: WidgetStatePropertyAll(
+                BorderSide(color: colors.cardBorder),
+              ),
+              shape: WidgetStatePropertyAll(
+                RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(MemoirLayout.radiusMd),
+                ),
+              ),
+            ),
+          ),
+          menuButtonTheme: MenuButtonThemeData(
+            style: ButtonStyle(
+              foregroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.disabled)) {
+                  return colors.mutedText;
+                }
+                return colors.primaryText;
+              }),
+              overlayColor: WidgetStatePropertyAll(colors.accentSubtle),
+            ),
+          ),
+        ),
+        child: toolbar,
+      );
+    }
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -1266,54 +1362,7 @@ class _WritingScreenState extends ConsumerState<WritingScreen> {
           constraints: const BoxConstraints(
             maxWidth: MemoirLayout.maxWritingWidth,
           ),
-          child: QuillSimpleToolbar(
-            controller: _quillController,
-            config: QuillSimpleToolbarConfig(
-              color: colors.surface,
-              sectionDividerColor: colors.divider,
-              sectionDividerSpace: 6,
-              buttonOptions: QuillSimpleToolbarButtonOptions(
-                base: QuillToolbarBaseButtonOptions(
-                  iconTheme: QuillIconTheme(
-                    iconButtonSelectedData: IconButtonData(
-                      color: colors.onAccent,
-                      hoverColor: colors.accent.withValues(alpha: 0.18),
-                    ),
-                    iconButtonUnselectedData: IconButtonData(
-                      color: colors.primaryText,
-                      hoverColor: colors.accentSubtle,
-                    ),
-                  ),
-                ),
-              ),
-              multiRowsDisplay: false,
-              showFontFamily: false,
-              showFontSize: false,
-              showColorButton: false,
-              showBackgroundColorButton: false,
-              showInlineCode: false,
-              showCodeBlock: false,
-              showSubscript: false,
-              showSuperscript: false,
-              showSearchButton: false,
-              showStrikeThrough: false,
-              showListCheck: false,
-              showIndent: false,
-              showClearFormat: false,
-              showAlignmentButtons: false,
-              showDividers: true,
-              showBoldButton: true,
-              showItalicButton: true,
-              showUnderLineButton: true,
-              showHeaderStyle: true,
-              showListBullets: true,
-              showListNumbers: true,
-              showQuote: true,
-              showLink: true,
-              showUndo: true,
-              showRedo: true,
-            ),
-          ),
+          child: toolbar,
         ),
       ),
     );
